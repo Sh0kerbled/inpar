@@ -1,5 +1,6 @@
 import { createApp } from "vue";
 import { MotionPlugin } from "@vueuse/motion";
+import reveal from "./directives/reveal.js";
 import { createI18n } from "vue-i18n";
 import { createPinia } from "pinia";
 import router from "./router.js";
@@ -85,7 +86,7 @@ const messages = {
       ],
     },
     about: {
-      badge: "Intelligent Partner",
+      badge: "About us",
       title: "Intelligent Automation",
       description1:
         "Founded in 2014 in Almaty, INPAR.KZ specializes in the implementation of low-current systems, building automation (BMS) and Smart Home technologies to the KNX/EIB standard.",
@@ -100,7 +101,7 @@ const messages = {
     },
     partners: {
       badge: "Trusted By",
-      title: "Intelligent Partners",
+      title: "Brands we work with",
     },
     contact: {
       badge: "Get In Touch",
@@ -115,11 +116,11 @@ const messages = {
         "Saryarka Residential Complex, 1st Microdistrict, 68/4, Almaty, Kazakhstan",
     },
     footer: {
-      description: "Precision infrastructure solutions.",
+      description: "Turnkey building automation, electrical panels and low-voltage systems. Almaty, since 2014.",
     },
     catalog: {
       badge: "Catalog",
-      title: "Products",
+      title: "Catalog",
       description: "Premium smart home and systems integration solutions",
       search: "Search",
       searchPlaceholder: "Enter product name or keywords...",
@@ -268,7 +269,7 @@ const messages = {
       ],
     },
     about: {
-      badge: "Intelligent Partner",
+      badge: "О компании",
       title: "Интеллектуальная автоматизация",
       description1:
         "Основанная в 2014 году в Алматы, компания INPAR.KZ специализируется на внедрении слаботочных систем, автоматизации зданий (BMS) и технологий «Умный дом» стандарта KNX/EIB.",
@@ -283,7 +284,7 @@ const messages = {
     },
     partners: {
       badge: "Нам доверяют",
-      title: "Интеллектуальные партнеры",
+      title: "Бренды, с которыми мы работаем",
     },
     contact: {
       badge: "Связаться с нами",
@@ -297,11 +298,11 @@ const messages = {
       address: "ЖК «Сарыарка», 1-й микрорайон, 68/4, Алматы, Казахстан",
     },
     footer: {
-      description: "Прецизионные инфраструктурные решения.",
+      description: "Автоматизация зданий, электрощиты и слаботочные системы под ключ. Алматы, с 2014 года.",
     },
     catalog: {
       badge: "Каталог",
-      title: "Продукты",
+      title: "Каталог",
       description: "Премиум решения для умного дома и системной интеграции",
       search: "Поиск",
       searchPlaceholder: "Введите название или ключевые слова...",
@@ -450,7 +451,7 @@ const messages = {
       ],
     },
     about: {
-      badge: "Intelligent Partner",
+      badge: "Біз туралы",
       title: "Интеллектуалды автоматтандыру",
       description1:
         "2014 жылы Алматыда құрылған INPAR.KZ компаниясы төменгі ток жүйелерін енгізу, ғимараттарды автоматтандыру (BMS) және KNX/EIB стандартындағы «Смарт үй» технологияларына маманданған.",
@@ -465,7 +466,7 @@ const messages = {
     },
     partners: {
       badge: "Бізге сенеді",
-      title: "Интеллектуалды серіктестер",
+      title: "Біз жұмыс істейтін брендтер",
     },
     contact: {
       badge: "Бізбен байланысыңыз",
@@ -479,11 +480,11 @@ const messages = {
       address: "«Сарыарқа» ТҮК, 1-ші ықшамаудан, 68/4, Алматы, Қазақстан",
     },
     footer: {
-      description: "Жоғары дәлдіктегі инфрақұрылымдық шешімдер.",
+      description: "Ғимараттарды автоматтандыру, электр қалқандары және әлсіз ток жүйелері. Алматы, 2014 жылдан бері.",
     },
     catalog: {
       badge: "Каталог",
-      title: "Өнімдер",
+      title: "Каталог",
       description: "Ақылды үй және жүйелер интеграциясының премиум шешімдері",
       search: "Іздеу",
       searchPlaceholder: "Өнім атын немесе кілт сөздерді енгізіңіз...",
@@ -573,6 +574,7 @@ const authStore = useAuthStore();
 authStore.init();
 
 app.use(MotionPlugin);
+app.directive("reveal", reveal);
 app.use(i18n);
 app.use(router);
 app.mount("#app");

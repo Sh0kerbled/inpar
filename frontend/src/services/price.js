@@ -18,3 +18,6 @@ export const formatNiceKztFromUsd = (usdPrice, exchangeRate) => {
   const raw = calculateKztFromUsd(usdPrice, exchangeRate);
   return formatNiceKztPrice(raw);
 };
+
+// "28 299 ₸" for public pages.
+export const formatTenge = (value) => `${Number(value || 0).toLocaleString("ru-RU")} ₸`;

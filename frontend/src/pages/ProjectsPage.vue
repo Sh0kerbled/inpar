@@ -19,28 +19,29 @@ import {
   Users,
   ShieldAlert,
 } from "lucide-vue-next";
-import essentaimg from "./img/image 1.svg";
-import khanshatyr from "./img/image 2.svg";
-import afd from "./img/image 3.svg";
-import intercontinental from "./img/image 4.svg";
-import megaekat from "./img/image 5.svg";
-import forum from "./img/image 6.svg";
-import libya from "./img/image 7.svg";
-import holiday from "./img/image 8.svg";
-import shymmega from "./img/image 9.svg";
-import expo from "./img/image 10.svg";
-import millitary from "./img/image 11.svg";
-import kairat from "./img/image 12.svg";
-import mechet from "./img/image 13.svg";
-import aktobemega from "./img/image 14.svg";
-import kcell from "./img/image 15.svg";
-import qyzylordacenter from "./img/image 16.svg";
-import bnplaza from "./img/image 17.svg";
-import narxoz from "./img/image 18.svg";
-import orhun from "./img/image 19.svg";
-import burabay from "./img/image 20.svg";
-import astanamotors from "./img/image 21.svg";
+import essentaimg from "../assets/objects/1.webp";
+import khanshatyr from "../assets/objects/2.webp";
+import afd from "../assets/objects/3.webp";
+import intercontinental from "../assets/objects/4.webp";
+import megaekat from "../assets/objects/5.webp";
+import forum from "../assets/objects/6.webp";
+import libya from "../assets/objects/7.webp";
+import holiday from "../assets/objects/8.webp";
+import shymmega from "../assets/objects/9.webp";
+import expo from "../assets/objects/10.webp";
+import millitary from "../assets/objects/11.webp";
+import kairat from "../assets/objects/12.webp";
+import mechet from "../assets/objects/13.webp";
+import aktobemega from "../assets/objects/14.webp";
+import kcell from "../assets/objects/15.webp";
+import qyzylordacenter from "../assets/objects/16.webp";
+import bnplaza from "../assets/objects/17.webp";
+import narxoz from "../assets/objects/18.webp";
+import orhun from "../assets/objects/19.webp";
+import burabay from "../assets/objects/20.webp";
+import astanamotors from "../assets/objects/21.webp";
 import Navbar from "@/components/Navbar.vue";
+import AppFooter from "@/components/AppFooter.vue";
 
 const { t } = useI18n();
 
@@ -86,7 +87,7 @@ const filters = computed(() => [
 
 const systemIcons = computed(() => ({
   fire: { icon: Flame, label: t("projects.systems.fire"), color: "#D00000" },
-  access: { icon: Key, label: t("projects.systems.access"), color: "#B8A276" },
+  access: { icon: Key, label: t("projects.systems.access"), color: "#8A6D2F" },
   cctv: { icon: Cctv, label: t("projects.systems.cctv"), color: "#A8ADB5" },
   lighting: {
     icon: Lightbulb,
@@ -96,7 +97,7 @@ const systemIcons = computed(() => ({
   audio: {
     icon: Volume2,
     label: t("projects.systems.audio"),
-    color: "#B8A276",
+    color: "#8A6D2F",
   },
   network: {
     icon: Network,
@@ -110,14 +111,14 @@ const systemIcons = computed(() => ({
     color: "#A8ADB5",
   },
   wifi: { icon: Wifi, label: t("projects.systems.wifi"), color: "#3B82F6" },
-  tv: { icon: MonitorPlay, label: t("projects.systems.tv"), color: "#B8A276" },
+  tv: { icon: MonitorPlay, label: t("projects.systems.tv"), color: "#8A6D2F" },
   hvac: { icon: Wind, label: t("projects.systems.hvac"), color: "#A8ADB5" },
   conference: {
     icon: Users,
     label: t("projects.systems.conference"),
     color: "#3B82F6",
   },
-  phone: { icon: Phone, label: t("projects.systems.phone"), color: "#B8A276" },
+  phone: { icon: Phone, label: t("projects.systems.phone"), color: "#8A6D2F" },
   security: {
     icon: ShieldAlert,
     label: t("projects.systems.security"),
@@ -269,8 +270,7 @@ const projects = [
     name: "Microsoft Almaty Main Office",
     location: "Алматы",
     type: "office",
-    image:
-      "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=800&q=80",
+    image: null,
     systems: ["conference"],
   },
   {
@@ -302,8 +302,7 @@ const projects = [
     name: "Almaty Golf Club VIP Villa",
     location: "Алматы",
     type: "residential",
-    image:
-      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80",
+    image: null,
     systems: ["fire", "cctv", "security", "smart", "audio", "wifi", "hvac"],
   },
   {
@@ -311,8 +310,7 @@ const projects = [
     name: "Almaty Arman VIP Home",
     location: "Алматы",
     type: "residential",
-    image:
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800&q=80",
+    image: null,
     systems: ["fire", "cctv", "smart", "audio", "wifi", "hvac"],
   },
   {
@@ -320,8 +318,7 @@ const projects = [
     name: "Almaty Yubileyni Villa",
     location: "Алматы",
     type: "residential",
-    image:
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    image: null,
     systems: ["smart", "audio"],
   },
   {
@@ -343,19 +340,16 @@ const filteredProjects = computed(() =>
 
 <template>
   <Navbar />
-  <div class="min-h-screen bg-[#1A1D23]">
+  <div class="min-h-screen bg-paper">
     <section class="relative py-32 px-6 lg:px-12">
       <div class="max-w-7xl mx-auto">
         <div
-          v-motion
-          :initial="{ opacity: 0, y: 30 }"
-          :visibleOnce="{ opacity: 1, y: 0, transition: { duration: 700 } }"
           class="mb-16"
         >
           <div class="flex items-center gap-4 mb-4">
-            <div class="h-px w-8 bg-[#B8A276]" />
+            <div class="h-px w-8 bg-[#B45309]" />
             <span
-              class="text-[#B8A276] text-sm tracking-[0.15em] uppercase font-light"
+              class="text-[#B45309] text-sm tracking-[0.15em] uppercase font-normal"
             >
               {{ t("projects.badge") }}
             </span>
@@ -363,15 +357,15 @@ const filteredProjects = computed(() =>
           <div
             class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6"
           >
-            <h2 class="text-5xl font-light tracking-tight text-[#E8E9ED]">
+            <h1 class="text-4xl md:text-5xl font-semibold tracking-tight text-[#15171A]">
               {{ t("projects.title") }}
-            </h2>
+            </h1>
             <div class="flex items-center gap-3">
-              <span class="text-4xl font-light text-[#B8A276]"
+              <span class="text-4xl font-normal text-[#B45309]"
                 >{{ projects.length }}+</span
               >
               <span
-                class="text-[#9BA1AB] text-sm max-w-[140px] leading-relaxed font-light"
+                class="text-[#5B5F66] text-sm max-w-[140px] leading-relaxed font-normal"
               >
                 {{ t("projects.countLabel") }}
               </span>
@@ -384,11 +378,13 @@ const filteredProjects = computed(() =>
             v-for="filter in filters"
             :key="filter.key"
             @click="activeFilter = filter.key"
-            class="relative px-5 py-2 text-sm tracking-wide border transition-all duration-300"
+            type="button"
+            :aria-pressed="activeFilter === filter.key"
+            class="relative px-5 min-h-11 text-base border rounded-md transition-all duration-300"
             :class="
               activeFilter === filter.key
-                ? 'border-[#B8A276] text-[#B8A276] bg-[#B8A276]/5'
-                : 'border-[#333842] text-[#9BA1AB] hover:border-[#3B82F6]/50 hover:text-[#E8E9ED]'
+                ? 'border-[#B45309] text-[#B45309] bg-[#B45309]/5'
+                : 'border-[#D9D5CC] text-[#5B5F66] hover:border-[#B45309]/50 hover:text-[#15171A]'
             "
           >
             {{ filter.label }}
@@ -402,42 +398,33 @@ const filteredProjects = computed(() =>
             name="project-card"
           >
             <div
-              v-motion
-              :initial="{ opacity: 0, y: 50, scale: 0.9 }"
-              :visibleOnce="{
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                transition: {
-                  duration: 500,
-                  delay: (index % 9) * 50,
-                  easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-                },
-              }"
-              class="group relative flex flex-col border border-[#333842] bg-gradient-to-br from-[#1A1D23]/60 to-[#252932]/30 overflow-hidden transition-all duration-500 hover:border-[#B8A276]/40"
+              v-reveal="index % 3"
+              class="group relative flex flex-col border border-[#D9D5CC] bg-gradient-to-br from-[#FFFFFF]/60 to-[#F4F2ED]/30 overflow-hidden transition-all duration-500 hover:border-[#B45309]/40"
             >
               <div class="relative h-52 overflow-hidden">
                 <img
+                  v-if="project.image"
                   :src="project.image"
                   :alt="project.name"
                   loading="lazy"
                   width="800"
                   height="450"
-                  class="w-full h-full object-cover opacity-60 group-hover:opacity-80 group-hover:scale-105 transition-all duration-700"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
+                <div v-else class="w-full h-full flex items-center justify-center bg-[#F4F2ED] text-[#5B5F66]"><Building2 class="w-12 h-12" :stroke-width="1.2" aria-hidden="true" /></div>
                 <div
-                  class="absolute inset-0 bg-gradient-to-t from-[#1A1D23] via-[#1A1D23]/30 to-transparent pointer-events-none"
+                  class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"
                 />
                 <div class="absolute top-4 left-4">
                   <span
-                    class="inline-flex items-center px-3 py-1 bg-[#1A1D23]/80 border border-[#333842] text-[#A8ADB5] text-xs tracking-wide uppercase backdrop-blur-sm"
+                    class="inline-flex items-center px-3 py-1 bg-[#FFFFFF]/80 border border-[#D9D5CC] text-[#5B5F66] text-sm backdrop-blur-sm"
                   >
                     {{ getTranslatedLocation(project.location) }}
                   </span>
                 </div>
                 <div v-if="project.area" class="absolute top-4 right-4">
                   <span
-                    class="inline-flex items-center px-3 py-1 bg-[#B8A276]/15 border border-[#B8A276]/30 text-[#B8A276] text-xs"
+                    class="inline-flex items-center px-3 py-1 bg-[#B45309]/15 border border-[#B45309]/30 text-[#B45309] text-xs"
                   >
                     {{ project.area }}
                   </span>
@@ -446,7 +433,7 @@ const filteredProjects = computed(() =>
 
               <div class="flex flex-col flex-1 p-6">
                 <h3
-                  class="text-lg font-normal tracking-tight text-[#E8E9ED] mb-4 leading-snug group-hover:text-white transition-colors duration-300"
+                  class="text-xl font-semibold tracking-tight text-[#15171A] mb-4 leading-snug group-hover:text-[#15171A] transition-colors duration-300"
                 >
                   {{ project.name }}
                 </h3>
@@ -454,15 +441,15 @@ const filteredProjects = computed(() =>
                   <div
                     v-for="sysKey in project.systems"
                     :key="sysKey"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#333842] bg-[#252932]/60"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#D9D5CC] bg-[#F4F2ED]/60"
                   >
                     <component
                       :is="systemIcons[sysKey]?.icon"
-                      class="w-3 h-3 flex-shrink-0"
+                      class="w-4 h-4 flex-shrink-0" aria-hidden="true"
                       :style="{ color: systemIcons[sysKey]?.color }"
                       :stroke-width="2"
                     />
-                    <span class="text-[#9BA1AB] text-xs font-light">
+                    <span class="text-[#3A3D42] text-sm">
                       {{ systemIcons[sysKey]?.label }}
                     </span>
                   </div>
@@ -470,7 +457,7 @@ const filteredProjects = computed(() =>
               </div>
 
               <div
-                class="absolute top-0 right-0 w-16 h-16 border-t border-r border-transparent group-hover:border-[#B8A276]/30 transition-colors duration-500 pointer-events-none"
+                class="absolute top-0 right-0 w-16 h-16 border-t border-r border-transparent group-hover:border-[#B45309]/30 transition-colors duration-500 pointer-events-none"
               />
             </div>
           </Transition>
@@ -478,14 +465,15 @@ const filteredProjects = computed(() =>
 
         <div
           v-if="filteredProjects.length === 0"
-          class="flex flex-col items-center justify-center py-24 text-[#9BA1AB]"
+          class="flex flex-col items-center justify-center py-24 text-[#5B5F66]"
         >
-          <Building2 class="w-12 h-12 mb-4 text-[#333842]" :stroke-width="1" />
-          <p class="text-lg font-light">{{ t("projects.empty") }}</p>
+          <Building2 class="w-12 h-12 mb-4 text-[#D9D5CC]" :stroke-width="1" />
+          <p class="text-lg font-normal">{{ t("projects.empty") }}</p>
         </div>
       </div>
     </section>
   </div>
+  <AppFooter />
 </template>
 
 <style scoped>
@@ -500,20 +488,20 @@ const filteredProjects = computed(() =>
 .project-card-enter-from {
   opacity: 0;
   transform: translateY(50px) scale(0.85);
-  filter: blur(4px);
+  
 }
 
 .project-card-leave-to {
   opacity: 0;
-  transform: translateY(-100px) scale(0.75) rotateX(10deg);
-  filter: blur(6px);
+  transform: translateY(-100px) scale(0.75);
+  
 }
 
 @keyframes smoothEntry {
   from {
     opacity: 0;
     transform: translateY(50px) scale(0.85);
-    filter: blur(4px);
+    
   }
   to {
     opacity: 1;

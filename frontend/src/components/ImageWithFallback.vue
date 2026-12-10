@@ -27,5 +27,5 @@ const hasError = ref(false);
     :class="customClass"
     @error="hasError = true"
   />
-  <div v-else :class="['bg-[#252932]', customClass]"></div>
+  <div v-else :class="['bg-soft', customClass]"></div>
 </template>

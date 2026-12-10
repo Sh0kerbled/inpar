@@ -4,7 +4,10 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import Navbar from "../components/Navbar.vue";
 import AppFooter from "../components/AppFooter.vue";
+import ContactSection from "../components/ContactSection.vue";
+import { TriangleAlert, Wrench, CircleCheck } from "lucide-vue-next";
 import { updateSEO } from "../utils/seo";
+import { WHATSAPP_PHONE, WHATSAPP_DISPLAY, PHONE } from "../utils/whatsapp";
 import {
   Building2,
   ShieldAlert,
@@ -28,7 +31,6 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 
-const WHATSAPP_PHONE = "77019954217";
 
 // 12 направлений инжиниринга
 const servicesMap = {
@@ -200,7 +202,7 @@ const servicesMap = {
 ],
     slug: "ddc-automation",
     icon: Cpu,
-    color: "#B8A276",
+    color: "#8A6D2F",
     badgeRu: "DDC & ОВиК",
     badgeKz: "DDC және Желдету",
     badgeEn: "DDC Automation",
@@ -675,7 +677,7 @@ const servicesMap = {
 ],
     slug: "bms-dispatching",
     icon: Building2,
-    color: "#B8A276",
+    color: "#8A6D2F",
     badgeRu: "BMS Диспетчеризация",
     badgeKz: "BMS Диспетчерлеу",
     badgeEn: "BMS Automation",
@@ -891,7 +893,7 @@ const servicesMap = {
 ],
     slug: "sound-and-light",
     icon: Speaker,
-    color: "#B8A276",
+    color: "#8A6D2F",
     badgeRu: "Звук и свет",
     badgeKz: "Дыбыс және жарық",
     badgeEn: "Audio & Light",
@@ -1142,9 +1144,13 @@ const uiLabels = computed(() => {
     processTitle: l === "kz" ? "Жобалау және енгізу кезеңдері" : (l === "en" ? "Engineering & Deployment Stages" : "Этапы проектирования и внедрения"),
     faqTitle: l === "kz" ? "Жиі қойылатын сұрақтар" : (l === "en" ? "Frequently Asked Questions" : "Часто задаваемые вопросы"),
     ctaTitle: l === "kz" ? "Жобаңызды талқылауға дайынсыз ба?" : (l === "en" ? "Ready to discuss your project in Kazakhstan?" : "Готовы обсудить ваш проект в Алматы или регионах РК?"),
-    ctaDesc: l === "kz" ? "Жетекші инженерден тегін кеңес алыңыз және сметаны есептетіңіз." : (l === "en" ? "Get a free engineering consultation and turnkey budget estimate." : "Получите бесплатную консультацию ведущего инженера и предварительный расчет сметы."),
+    ctaDesc: l === "kz" ? "Жетекші инженерден тегін кеңес алыңыз және сметаны есептетіңіз" : (l === "en" ? "Get a free engineering consultation and a turnkey budget estimate" : "Получите бесплатную консультацию ведущего инженера и предварительный расчёт сметы"),
     whatsappBtn: l === "kz" ? "WhatsApp арқылы сметаны есептеу" : (l === "en" ? "Request Estimate on WhatsApp" : "Рассчитать смету в WhatsApp"),
-    callBtn: "+7 (701) 995-42-17",
+    callLabel: l === "kz" ? "Немесе қоңырау шалыңыз" : (l === "en" ? "Or call" : "Или позвоните"),
+    portfolio: l === "kz" ? "Нысандар" : (l === "en" ? "Our projects" : "Наши объекты"),
+    problemLabel: l === "kz" ? "Нысандағы мәселе" : (l === "en" ? "Problem on site" : "Проблема на объекте"),
+    solutionLabel: l === "kz" ? "INPAR шешімі" : (l === "en" ? "INPAR solution" : "Решение INPAR"),
+    breadcrumbs: l === "kz" ? "Навигация" : (l === "en" ? "Breadcrumbs" : "Навигация"),
     otherTitle: l === "kz" ? "Басқа инженерлік бағыттар" : (l === "en" ? "Other Engineering Capabilities" : "Другие инженерные направления INPAR"),
     notFound: l === "kz" ? "Қызмет табылмады" : (l === "en" ? "Service not found" : "Услуга не найдена"),
     backBtn: l === "kz" ? "Барлық қызметтерге оралу" : (l === "en" ? "Back to services" : "Вернуться ко всем услугам")
@@ -1257,258 +1263,168 @@ const getServiceLink = (slug) => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#13151A] text-[#E8E9ED]">
+  <div class="min-h-screen bg-paper text-body">
     <Navbar />
 
-    <main v-if="currentService" class="pt-32 pb-24">
-      <!-- Хлебные крошки -->
-      <nav class="max-w-7xl mx-auto px-6 lg:px-12 mb-8 text-xs text-[#9BA1AB] flex items-center gap-2">
-        <router-link :to="activeLang === 'ru' ? '/' : `/${activeLang}`" class="hover:text-[#3B82F6] transition-colors">
-          {{ uiLabels.home }}
-        </router-link>
-        <span>/</span>
-        <a :href="activeLang === 'ru' ? '/#services' : `/${activeLang}/#services`" class="hover:text-[#3B82F6] transition-colors">
-          {{ uiLabels.services }}
-        </a>
-        <span>/</span>
-        <span class="text-[#E8E9ED]">{{ serviceTitle }}</span>
-      </nav>
+    <main v-if="currentService" id="main" tabindex="-1" class="pt-[72px]">
+      <!-- Hero: badge, title, description and one action -->
+      <header class="bg-white border-b border-line">
+        <div class="max-w-[1320px] mx-auto px-5 lg:px-16 pt-8 pb-16 lg:pb-20">
+          <nav :aria-label="uiLabels.breadcrumbs" class="mb-12 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
+            <router-link :to="activeLang === 'ru' ? '/' : `/${activeLang}`" class="hover:text-brand transition-colors">{{ uiLabels.home }}</router-link>
+            <span aria-hidden="true">/</span>
+            <a :href="activeLang === 'ru' ? '/#services' : `/${activeLang}/#services`" class="hover:text-brand transition-colors">{{ uiLabels.services }}</a>
+          </nav>
 
-      <!-- Hero Header -->
-      <section class="max-w-7xl mx-auto px-6 lg:px-12 mb-20">
-        <div class="relative p-8 md:p-14 border border-[#333842] bg-gradient-to-br from-[#1A1D23] via-[#20242D] to-[#16181F] rounded-2xl overflow-hidden shadow-2xl">
-          <div class="absolute -right-20 -top-20 w-80 h-80 rounded-full opacity-10 blur-3xl pointer-events-none" :style="{ backgroundColor: currentService.color }"></div>
-
-          <div class="flex items-center gap-3 mb-6">
-            <div class="h-px w-8 bg-[#B8A276]" />
-            <span class="text-[#B8A276] text-xs uppercase tracking-[0.2em] font-medium">
-              {{ serviceBadge }}
-            </span>
-          </div>
-
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-8 mb-8">
-            <div class="max-w-3xl">
-              <h1 class="text-3xl md:text-5xl font-light tracking-tight text-[#FFFFFF] mb-6 leading-tight">
+          <div class="grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
+            <div>
+              <p class="hero-rise mb-4 text-lg font-semibold text-brand">{{ serviceBadge }}</p>
+              <h1 class="hero-rise [--i:1] mb-6 max-w-[24ch] text-[clamp(32px,4.4vw,56px)] leading-[1.08] font-semibold tracking-[-0.025em] text-ink text-balance">
                 {{ serviceTitle }}
               </h1>
-              <p class="text-[#9BA1AB] text-base md:text-lg leading-relaxed font-light">
-                {{ serviceDesc }}
-              </p>
+              <p class="hero-rise [--i:2] max-w-[62ch] text-lg md:text-[20px] leading-relaxed">{{ serviceDesc }}</p>
             </div>
 
-            <div class="flex flex-col gap-3 min-w-[260px]">
-              <a
-                :href="whatsappLink"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-3 px-6 py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition-all duration-300 shadow-lg shadow-emerald-950/40 hover:scale-[1.02]"
-              >
-                <MessageCircle class="w-5 h-5" />
+            <div class="hero-rise [--i:3] flex flex-col gap-4">
+              <a :href="whatsappLink" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-3 h-[60px] px-7 rounded-md bg-amber text-ink text-lg font-semibold sm:whitespace-nowrap text-center hover:bg-[#f7b87a] transition-colors">
+                <MessageCircle class="w-5 h-5" aria-hidden="true" />
                 {{ uiLabels.whatsappBtn }}
               </a>
-
-              <a
-                href="tel:+77019954217"
-                class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl border border-[#333842] hover:border-[#3B82F6]/50 bg-[#1A1D23]/60 text-[#E8E9ED] text-sm font-light transition-all duration-300"
-              >
-                <Phone class="w-4 h-4 text-[#B8A276]" />
-                {{ uiLabels.callBtn }}
+              <a :href="`tel:${PHONE}`" class="text-lg text-muted hover:text-ink transition-colors">
+                {{ uiLabels.callLabel }} <span class="font-semibold text-ink whitespace-nowrap underline underline-offset-4 decoration-line">{{ WHATSAPP_DISPLAY }}</span>
               </a>
             </div>
           </div>
         </div>
+      </header>
+
+      <!-- What is included -->
+      <section class="max-w-[1320px] mx-auto px-5 lg:px-16 py-20 lg:py-24">
+        <div v-reveal class="mb-10">
+          <p class="mb-3 text-lg font-semibold text-brand">{{ uiLabels.capabilities }}</p>
+          <h2 class="text-[clamp(28px,3.2vw,44px)] leading-[1.1] font-semibold tracking-[-0.025em] text-ink text-balance">{{ uiLabels.capabilitiesTitle }}</h2>
+        </div>
+        <ul class="grid gap-x-12 md:grid-cols-2 border-t border-line">
+          <li v-for="(feature, idx) in serviceFeatures" :key="idx" v-reveal="idx % 2" class="flex items-start gap-4 py-5 border-b border-line text-lg md:text-[20px] leading-snug text-ink">
+            <CheckCircle2 class="w-5 h-5 mt-1 shrink-0 text-brand" aria-hidden="true" />
+            {{ feature }}
+          </li>
+        </ul>
       </section>
 
-      <!-- Возможности / Характеристики -->
-      <section class="max-w-7xl mx-auto px-6 lg:px-12 mb-20">
-        <div class="flex items-center gap-4 mb-4">
-          <div class="h-px w-8 bg-[#3B82F6]" />
-          <span class="text-[#3B82F6] text-xs uppercase tracking-[0.2em]">{{ uiLabels.capabilities }}</span>
-        </div>
-        <h2 class="text-2xl md:text-3xl font-light tracking-tight text-white mb-8">
-          {{ uiLabels.capabilitiesTitle }}
-        </h2>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <div
-            v-for="(feature, idx) in serviceFeatures"
-            :key="idx"
-            class="p-6 border border-[#333842] bg-[#1A1D23]/60 rounded-xl hover:border-[#3B82F6]/40 transition-all duration-300 flex items-start gap-4"
-          >
-            <div class="p-2 rounded-lg bg-[#252932] border border-[#333842] text-[#B8A276] shrink-0 mt-0.5">
-              <CheckCircle2 class="w-5 h-5" />
-            </div>
-            <p class="text-sm font-light text-[#D1D5DB] leading-relaxed">
-              {{ feature }}
-            </p>
+      <!-- Problems on site and how we solve them -->
+      <section v-if="serviceProblems.length" class="bg-white border-y border-line">
+        <div class="max-w-[1320px] mx-auto px-5 lg:px-16 py-20 lg:py-24">
+          <div v-reveal class="mb-10">
+            <p class="mb-3 text-lg font-semibold text-brand">{{ uiLabels.problems }}</p>
+            <h2 class="text-[clamp(28px,3.2vw,44px)] leading-[1.1] font-semibold tracking-[-0.025em] text-ink text-balance">{{ uiLabels.problemsTitle }}</h2>
           </div>
-        </div>
-      </section>
-
-      <!-- Решаемые задачи и инженерные решения (Problem-Solution Matrix) -->
-      <section v-if="serviceProblems.length" class="max-w-7xl mx-auto px-6 lg:px-12 mb-20">
-        <div class="flex items-center gap-4 mb-4">
-          <div class="h-px w-8 bg-amber-500" />
-          <span class="text-amber-500 text-xs uppercase tracking-[0.2em] font-medium">{{ uiLabels.problems }}</span>
-        </div>
-        <h2 class="text-2xl md:text-3xl font-light tracking-tight text-white mb-8">
-          {{ uiLabels.problemsTitle }}
-        </h2>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div
-            v-for="(p, pIdx) in serviceProblems"
-            :key="pIdx"
-            class="p-6 border border-[#333842] bg-[#1A1D23]/70 rounded-xl hover:border-amber-500/40 transition-all duration-300 flex flex-col justify-between"
-          >
-            <div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-medium mb-4">
-                <span>⚠️ {{ activeLang === 'kz' ? 'Нысандағы мәселе' : (activeLang === 'en' ? 'Field Problem' : 'Проблема на объекте') }}</span>
+          <ul class="grid gap-6 lg:grid-cols-3">
+            <li v-for="(p, pIdx) in serviceProblems" :key="pIdx" v-reveal="pIdx" class="flex flex-col bg-paper border border-line rounded-lg overflow-hidden">
+              <div class="px-7 pt-7 pb-6 border-b border-line">
+                <p class="mb-3 flex items-center gap-2 text-base font-semibold text-muted">
+                  <TriangleAlert class="w-5 h-5 text-brand" aria-hidden="true" />{{ uiLabels.problemLabel }}
+                </p>
+                <h3 class="text-[20px] leading-snug font-semibold text-ink">{{ p.problem }}</h3>
               </div>
-              <h3 class="text-sm font-normal text-white mb-4 leading-relaxed">
-                {{ p.problem }}
-              </h3>
-              <div class="p-3.5 rounded-lg bg-[#252932]/70 border border-[#333842] text-xs text-[#D1D5DB] mb-4 leading-relaxed">
-                <span class="text-[#60A5FA] font-medium block mb-1">🛠️ {{ activeLang === 'kz' ? 'INPAR инженерлік шешімі' : (activeLang === 'en' ? 'INPAR Engineering Solution' : 'Инженерное решение INPAR') }}:</span>
-                {{ p.solution }}
+              <div class="flex-1 px-7 py-6">
+                <p class="mb-2 flex items-center gap-2 text-base font-semibold text-muted">
+                  <Wrench class="w-5 h-5 text-brand" aria-hidden="true" />{{ uiLabels.solutionLabel }}
+                </p>
+                <p class="text-lg leading-relaxed">{{ p.solution }}</p>
               </div>
-            </div>
-            <div class="pt-3 border-t border-[#333842]/50 text-xs text-emerald-400 font-medium flex items-start gap-2">
-              <span class="shrink-0">✅</span>
-              <span>{{ p.benefit }}</span>
-            </div>
-          </div>
+              <p class="flex items-start gap-3 px-7 py-5 border-t border-line bg-white text-lg leading-snug text-ink">
+                <CircleCheck class="w-5 h-5 mt-0.5 shrink-0 text-wa" aria-hidden="true" />{{ p.benefit }}
+              </p>
+            </li>
+          </ul>
         </div>
       </section>
 
-      <!-- Этапы работ -->
-      <section v-if="serviceStages.length" class="max-w-7xl mx-auto px-6 lg:px-12 mb-20">
-        <div class="flex items-center gap-4 mb-4">
-          <div class="h-px w-8 bg-[#B8A276]" />
-          <span class="text-[#B8A276] text-xs uppercase tracking-[0.2em]">{{ uiLabels.process }}</span>
+      <!-- Stages -->
+      <section v-if="serviceStages.length" class="max-w-[1320px] mx-auto px-5 lg:px-16 py-20 lg:py-24">
+        <div v-reveal class="mb-10">
+          <p class="mb-3 text-lg font-semibold text-brand">{{ uiLabels.process }}</p>
+          <h2 class="text-[clamp(28px,3.2vw,44px)] leading-[1.1] font-semibold tracking-[-0.025em] text-ink text-balance">{{ uiLabels.processTitle }}</h2>
         </div>
-        <h2 class="text-2xl md:text-3xl font-light tracking-tight text-white mb-8">
-          {{ uiLabels.processTitle }}
-        </h2>
+        <ol class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr">
+          <li v-for="(stage, idx) in serviceStages" :key="idx" v-reveal="idx" class="pt-5 border-t-2 border-line">
+            <span class="text-lg font-semibold text-brand tabular-nums">{{ stage.step }}</span>
+            <h3 class="mt-2 mb-2 text-[20px] leading-snug font-semibold text-ink">{{ stage.title }}</h3>
+            <p class="text-lg leading-relaxed">{{ stage.desc }}</p>
+          </li>
+        </ol>
+      </section>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-          <div
-            v-for="(stage, idx) in serviceStages"
-            :key="idx"
-            class="p-6 border border-[#333842] bg-gradient-to-b from-[#1E222A]/80 to-[#16181F]/80 rounded-xl relative"
-          >
-            <span class="text-3xl font-bold text-[#B8A276]/30 mb-3 block font-mono">
-              {{ stage.step }}
-            </span>
-            <h3 class="text-base font-normal text-white mb-2 leading-snug">
-              {{ stage.title }}
-            </h3>
-            <p class="text-xs text-[#9BA1AB] font-light leading-relaxed">
-              {{ stage.desc }}
-            </p>
-          </div>
+      <!-- FAQ -->
+      <section v-if="serviceFaqs.length" class="border-t border-line">
+        <div class="max-w-[1320px] mx-auto px-5 lg:px-16 py-20 lg:py-24 grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-16">
+          <h2 v-reveal class="text-[clamp(28px,3.2vw,44px)] leading-[1.1] font-semibold tracking-[-0.025em] text-ink text-balance">{{ uiLabels.faqTitle }}</h2>
+          <ul class="border-t border-line">
+            <li v-for="(faq, fIdx) in serviceFaqs" :key="fIdx" class="border-b border-line">
+              <button
+                type="button"
+                :aria-expanded="openFaqIndex === fIdx"
+                class="w-full py-5 flex items-start justify-between gap-6 text-left text-lg md:text-[20px] leading-snug font-semibold text-ink hover:text-brand transition-colors cursor-pointer"
+                @click="toggleFaq(fIdx)"
+              >
+                <span>{{ faq.q }}</span>
+                <ChevronDown class="w-5 h-5 mt-1 shrink-0 text-muted transition-transform duration-200" :class="{ 'rotate-180': openFaqIndex === fIdx }" aria-hidden="true" />
+              </button>
+              <p v-show="openFaqIndex === fIdx" class="pb-6 pr-11 text-lg leading-relaxed">{{ faq.a }}</p>
+            </li>
+          </ul>
         </div>
       </section>
 
-      <!-- FAQ Section -->
-      <section v-if="serviceFaqs.length" class="max-w-4xl mx-auto px-6 lg:px-12 mb-20">
-        <div class="text-center mb-10">
-          <span class="text-[#B8A276] text-xs uppercase tracking-[0.2em] block mb-2">FAQ</span>
-          <h2 class="text-2xl md:text-3xl font-light tracking-tight text-white">
-            {{ uiLabels.faqTitle }}
-          </h2>
-        </div>
-
-        <div class="space-y-3">
-          <div
-            v-for="(faq, fIdx) in serviceFaqs"
-            :key="fIdx"
-            class="border border-[#333842] rounded-xl overflow-hidden bg-[#1A1D23]/50 transition-colors"
-          >
-            <button
-              @click="toggleFaq(fIdx)"
-              class="w-full p-5 text-left flex items-center justify-between gap-4 text-[#E8E9ED] hover:text-white font-medium text-sm md:text-base cursor-pointer"
-            >
-              <span>{{ faq.q }}</span>
-              <ChevronDown
-                class="w-5 h-5 text-[#9BA1AB] transition-transform duration-300 shrink-0"
-                :class="{ 'rotate-180': openFaqIndex === fIdx }"
-              />
-            </button>
-            <div
-              v-show="openFaqIndex === fIdx"
-              class="px-5 pb-5 pt-1 text-sm font-light text-[#9BA1AB] leading-relaxed border-t border-[#333842]/40"
-            >
-              {{ faq.a }}
-            </div>
+      <!-- CTA -->
+      <section class="max-w-[1320px] mx-auto px-5 lg:px-16 pb-20 lg:pb-24">
+        <div v-reveal class="flex flex-wrap items-center justify-between gap-8 p-8 lg:p-12 bg-white border border-line rounded-lg">
+          <div class="max-w-[46ch]">
+            <h2 class="mb-3 text-[clamp(26px,2.8vw,38px)] leading-[1.12] font-semibold tracking-[-0.02em] text-ink text-balance">{{ uiLabels.ctaTitle }}</h2>
+            <p class="text-lg md:text-[20px]">{{ uiLabels.ctaDesc }}</p>
           </div>
-        </div>
-      </section>
-
-      <!-- CTA Блок -->
-      <section class="max-w-7xl mx-auto px-6 lg:px-12 mb-20">
-        <div class="p-10 md:p-14 border border-[#333842] bg-gradient-to-r from-[#1A1D23] via-[#252932] to-[#1A1D23] rounded-2xl text-center">
-          <h2 class="text-2xl md:text-4xl font-light text-white mb-4">
-            {{ uiLabels.ctaTitle }}
-          </h2>
-          <p class="text-[#9BA1AB] max-w-2xl mx-auto mb-8 font-light text-sm md:text-base">
-            {{ uiLabels.ctaDesc }}
-          </p>
-          <div class="flex flex-wrap items-center justify-center gap-4">
-            <a
-              :href="whatsappLink"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-3 px-8 py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition-all duration-300 shadow-lg shadow-emerald-950/40"
-            >
-              <MessageCircle class="w-5 h-5" />
+          <div class="flex flex-wrap gap-4 max-sm:w-full">
+            <a :href="whatsappLink" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-3 h-[60px] px-7 rounded-md bg-amber text-ink text-lg font-semibold hover:bg-[#f7b87a] transition-colors max-sm:w-full">
+              <MessageCircle class="w-5 h-5" aria-hidden="true" />
               {{ uiLabels.whatsappBtn }}
             </a>
-            <router-link
-              :to="activeLang === 'ru' ? '/projects' : `/${activeLang}/projects`"
-              class="inline-flex items-center gap-3 px-8 py-4 rounded-xl border border-[#333842] hover:border-[#3B82F6] bg-[#1A1D23] text-white font-light text-sm transition-all duration-300"
-            >
-              Портфолио проектов / Projects
-              <ArrowRight class="w-4 h-4" />
+            <router-link :to="activeLang === 'ru' ? '/projects' : `/${activeLang}/projects`" class="inline-flex items-center justify-center gap-2.5 h-[60px] px-6 rounded-md border-[1.5px] border-ink text-ink text-lg font-semibold hover:bg-ink hover:text-white transition-colors max-sm:w-full">
+              {{ uiLabels.portfolio }}
+              <ArrowRight class="w-5 h-5" aria-hidden="true" />
             </router-link>
           </div>
         </div>
       </section>
 
-      <!-- Другие инженерные направления (Перелинковка) -->
-      <section class="max-w-7xl mx-auto px-6 lg:px-12">
-        <h2 class="text-xl font-light tracking-tight text-[#9BA1AB] mb-6 uppercase tracking-wider text-xs">
-          {{ uiLabels.otherTitle }}
-        </h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <router-link
-            v-for="other in otherServices"
-            :key="other.slug"
-            :to="getServiceLink(other.slug)"
-            class="p-5 border border-[#333842] bg-[#1A1D23]/40 hover:bg-[#20242D] hover:border-[#3B82F6]/50 rounded-xl transition-all duration-300 flex items-center justify-between group"
-          >
-            <div>
-              <span class="text-[11px] text-[#B8A276] uppercase tracking-wider block mb-1">
-                {{ activeLang === 'kz' ? (other.badgeKz || other.badgeRu) : (activeLang === 'en' ? (other.badgeEn || other.badgeRu) : other.badgeRu) }}
-              </span>
-              <h3 class="text-sm font-normal text-[#E8E9ED] group-hover:text-white transition-colors">
-                {{ activeLang === 'kz' ? (other.titleKz || other.titleRu) : (activeLang === 'en' ? (other.titleEn || other.titleRu) : other.titleRu) }}
-              </h3>
-            </div>
-            <ArrowRight class="w-4 h-4 text-[#9BA1AB] group-hover:text-[#3B82F6] group-hover:translate-x-1 transition-all" />
-          </router-link>
+      <!-- Other directions -->
+      <section class="border-t border-line">
+        <div class="max-w-[1320px] mx-auto px-5 lg:px-16 py-20 lg:py-24">
+          <h2 v-reveal class="mb-8 text-[clamp(26px,2.8vw,38px)] leading-[1.12] font-semibold tracking-[-0.02em] text-ink">{{ uiLabels.otherTitle }}</h2>
+          <ul class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3 border-t border-line">
+            <li v-for="other in otherServices" :key="other.slug" class="border-b border-line">
+              <router-link :to="getServiceLink(other.slug)" class="group flex items-start justify-between gap-4 h-full py-5">
+                <span>
+                  <span class="block mb-1 text-base text-muted">{{ activeLang === 'kz' ? (other.badgeKz || other.badgeRu) : (activeLang === 'en' ? (other.badgeEn || other.badgeRu) : other.badgeRu) }}</span>
+                  <span class="text-lg leading-snug text-ink group-hover:text-brand transition-colors">{{ activeLang === 'kz' ? (other.titleKz || other.titleRu) : (activeLang === 'en' ? (other.titleEn || other.titleRu) : other.titleRu) }}</span>
+                </span>
+                <ArrowRight class="w-5 h-5 mt-1 shrink-0 text-brand" aria-hidden="true" />
+              </router-link>
+            </li>
+          </ul>
         </div>
       </section>
     </main>
 
-    <!-- Если не найдено -->
-    <div v-else class="max-w-4xl mx-auto px-6 py-40 text-center">
-      <h1 class="text-3xl text-white mb-4">{{ uiLabels.notFound }}</h1>
-      <router-link :to="activeLang === 'ru' ? '/#services' : `/${activeLang}/#services`" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#3B82F6] text-white">
+    <!-- Not found -->
+    <main v-else id="main" class="max-w-[1320px] mx-auto px-5 lg:px-16 pt-40 pb-24">
+      <h1 class="mb-6 text-[clamp(32px,4vw,48px)] font-semibold tracking-[-0.025em] text-ink">{{ uiLabels.notFound }}</h1>
+      <router-link :to="activeLang === 'ru' ? '/#services' : `/${activeLang}/#services`" class="inline-flex items-center gap-2.5 h-[60px] px-7 rounded-md bg-amber text-ink text-lg font-semibold sm:whitespace-nowrap text-center hover:bg-[#f7b87a] transition-colors">
         {{ uiLabels.backBtn }}
       </router-link>
-    </div>
+    </main>
 
+    <ContactSection v-if="currentService" />
     <AppFooter />
   </div>
 </template>

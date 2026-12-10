@@ -1,8 +1,68 @@
-
 @import "tailwindcss";
+
+/* Light theme tokens: high contrast for an adult audience. */
+@theme {
+  --font-sans: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --color-ink: #15171a;
+  --color-body: #3a3d42;
+  --color-muted: #5b5f66;
+  --color-line: #d9d5cc;
+  --color-soft: #f4f2ed;
+  --color-paper: #f4f2ed;
+  --color-sand: #f7ebdd;
+  --color-amber: #f5a65b;
+  --color-brand: #b45309;
+  --color-brand-dark: #8a4208;
+  --color-wa: #0e7a3e;
+  --color-wa-dark: #0a5e2f;
+}
 
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
 }
 
+body {
+  background: var(--color-paper);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Scroll reveal (v-reveal). The attribute is only set by JS, so content never stays hidden without it. */
+[data-reveal] {
+  opacity: 0;
+  translate: 0 28px;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), translate 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+[data-reveal].is-in { opacity: 1; translate: 0 0; }
+
+/* Hero entrance: one staggered sequence on page load. */
+@keyframes rise { from { opacity: 0; translate: 0 22px; } }
+@keyframes settle { from { scale: 1.08; } }
+.hero-rise { animation: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 110ms + 150ms); }
+.hero-settle { animation: settle 2.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Panel drawing: lines are drawn in, then the numbered callouts appear one by one. */
+.panel-draw .draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.6s cubic-bezier(0.65, 0, 0.35, 1); transition-delay: var(--d, 0ms); }
+.panel-draw .fade { opacity: 0; transition: opacity 0.6s ease; transition-delay: var(--d, 0ms); }
+.panel-draw.is-in .draw { stroke-dashoffset: 0; }
+.panel-draw.is-in .fade { opacity: 1; }
+
+/* Room for the fixed call/WhatsApp bar on phones and tablets. */
+@media (max-width: 1023px) {
+  body { padding-bottom: 76px; }
+}
