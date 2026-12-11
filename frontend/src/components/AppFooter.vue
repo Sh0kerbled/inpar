@@ -59,7 +59,7 @@ const coLink = (to) => (to.startsWith("#") ? `${home.value}${to}` : `${prefix.va
         <p class="mb-4 text-base font-semibold text-white">{{ c.contacts }}</p>
         <ul class="flex flex-col gap-2 text-base">
           <li><a :href="`tel:${PHONE}`" class="text-lg font-semibold text-white hover:text-amber">{{ WHATSAPP_DISPLAY }}</a></li>
-          <li><a href="mailto:info@inpar.kz" class="hover:text-white">info@inpar.kz</a></li>
+          <li><a href="mailto:burak.kirnapci@inpar.kz" class="hover:text-white">burak.kirnapci@inpar.kz</a></li>
           <li>{{ c.addr }}</li>
           <li>{{ c.hours }}</li>
         </ul>

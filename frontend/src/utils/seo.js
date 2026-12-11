@@ -100,7 +100,7 @@ export function updateSEO({
       "name": "INPAR.KZ",
       "image": DEFAULT_META.image,
       "telephone": "+77019954217",
-      "email": "info@inpar.kz",
+      "email": "burak.kirnapci@inpar.kz",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "ЖК «Сарыарка», 1-й микрорайон, 68/4",

@@ -14,7 +14,7 @@ export const home = {
     stats: [
       ["25 объектов", "4 отеля, 5 ТРЦ, 6 бизнес-центров, 6 общественных зданий и 4 частные виллы"],
       ["14 видов систем", "от пожарной сигнализации и СКУД до конференц-залов, парковки и умного дома"],
-      ["9 городов", "Алматы, Астана, Шымкент, Туркестан, Актобе, Кызылорда, Бурабай, Екатеринбург, Триполи"],
+      ["8 городов", "Алматы, Астана, Шымкент, Туркестан, Актобе, Кызылорда, Бурабай, Екатеринбург"],
       ["С 2014 года", "проектируем, монтируем и обслуживаем свои системы и после сдачи"],
     ],
     dirTitle: "Три направления — один подрядчик на весь объект",
@@ -83,7 +83,7 @@ export const home = {
     stats: [
       ["25 нысан", "4 қонақүй, 5 СОО, 6 бизнес-орталық, 6 қоғамдық ғимарат және 4 жеке вилла"],
       ["14 жүйе түрі", "өрт дабылы мен СКУД-тан конференц-залдарға, тұраққа және ақылды үйге дейін"],
-      ["9 қала", "Алматы, Астана, Шымкент, Түркістан, Ақтөбе, Қызылорда, Бурабай, Екатеринбург, Триполи"],
+      ["8 қала", "Алматы, Астана, Шымкент, Түркістан, Ақтөбе, Қызылорда, Бурабай, Екатеринбург"],
       ["2014 жылдан", "жүйелерімізді жобалаймыз, монтаждаймыз және тапсырғаннан кейін де қызмет көрсетеміз"],
     ],
     dirTitle: "Үш бағыт — бүкіл нысанға бір мердігер",
@@ -152,7 +152,7 @@ export const home = {
     stats: [
       ["25 sites", "4 hotels, 5 malls, 6 business centres, 6 public buildings and 4 private villas"],
       ["14 system types", "from fire alarm and access control to conference rooms, parking and smart homes"],
-      ["9 cities", "Almaty, Astana, Shymkent, Turkistan, Aktobe, Kyzylorda, Burabay, Yekaterinburg, Tripoli"],
+      ["8 cities", "Almaty, Astana, Shymkent, Turkistan, Aktobe, Kyzylorda, Burabay, Yekaterinburg"],
       ["Since 2014", "we design, install and keep servicing our systems after handover"],
     ],
     dirTitle: "Three directions, one contractor for the whole building",

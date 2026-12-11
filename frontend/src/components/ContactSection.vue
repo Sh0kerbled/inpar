@@ -54,7 +54,7 @@ const c = computed(() => copy[locale.value] || copy.ru);
         </div>
         <div class="py-4 border-b border-line">
           <dt class="text-base text-muted">{{ c.email }}</dt>
-          <dd><a href="mailto:info@inpar.kz" class="text-xl font-semibold text-ink hover:text-brand">info@inpar.kz</a></dd>
+          <dd><a href="mailto:burak.kirnapci@inpar.kz" class="text-xl font-semibold text-ink hover:text-brand">burak.kirnapci@inpar.kz</a></dd>
         </div>
         <div class="py-4 border-b border-line">
           <dt class="text-base text-muted">{{ c.office }}</dt>

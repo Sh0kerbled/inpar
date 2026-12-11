@@ -1877,17 +1877,17 @@ def _render_base_html(title, description, keywords, canonical, og_image, json_ld
         "ru": {
             "home": "Главная", "catalog": "Каталог", "projects": "Проекты", "services": "Услуги", "contact": "Контакты",
             "footer": "ТОО «INPAR.KZ» — Слаботочные системы, автоматизация зданий (BMS, DDC, MCC) и Умный дом KNX.",
-            "addr": "Казахстан, г. Алматы, ЖК «Сарыарка», 1-й микрорайон, 68/4 | Тел: +7 (701) 995-42-17 | Email: info@inpar.kz"
+            "addr": "Казахстан, г. Алматы, ЖК «Сарыарка», 1-й микрорайон, 68/4 | Тел: +7 (701) 995-42-17 | Email: burak.kirnapci@inpar.kz"
         },
         "kz": {
             "home": "Басты бет", "catalog": "Каталог", "projects": "Жобалар", "services": "Қызметтер", "contact": "Байланыс",
             "footer": "«INPAR.KZ» ЖШС — Төменгі ток жүйелері, ғимараттарды автоматтандыру (BMS, DDC, MCC) және KNX Ақылды үй.",
-            "addr": "Қазақстан, Алматы қ., «Сарыарқа» ТҮК, 1-ші ықшамаудан, 68/4 | Тел: +7 (701) 995-42-17 | Email: info@inpar.kz"
+            "addr": "Қазақстан, Алматы қ., «Сарыарқа» ТҮК, 1-ші ықшамаудан, 68/4 | Тел: +7 (701) 995-42-17 | Email: burak.kirnapci@inpar.kz"
         },
         "en": {
             "home": "Home", "catalog": "Catalog", "projects": "Projects", "services": "Services", "contact": "Contact",
             "footer": "INPAR.KZ — Low-Voltage Systems, Industrial Automation (BMS, DDC, MCC) & KNX Smart Home.",
-            "addr": "Kazakhstan, Almaty, Saryarka Complex, Microdistrict 1, 68/4 | Phone: +7 (701) 995-42-17 | Email: info@inpar.kz"
+            "addr": "Kazakhstan, Almaty, Saryarka Complex, Microdistrict 1, 68/4 | Phone: +7 (701) 995-42-17 | Email: burak.kirnapci@inpar.kz"
         }
     }.get(lang, "ru")
 
@@ -2377,7 +2377,7 @@ def bot_render_view(request):
         "name": "INPAR.KZ",
         "image": f"{BASE_URL}/assets/sticker-CGlHhmMq.png",
         "telephone": "+77019954217",
-        "email": "info@inpar.kz",
+        "email": "burak.kirnapci@inpar.kz",
         "address": {
             "@type": "PostalAddress",
             "streetAddress": "ЖК «Сарыарка», 1-й микрорайон, 68/4",
