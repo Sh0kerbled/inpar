@@ -1981,6 +1981,7 @@ def _render_base_html(title, description, keywords, canonical, og_image, json_ld
     <title>{html.escape(title)}</title>
     <meta name="description" content="{html.escape(description)}">
     <meta name="keywords" content="{html.escape(keywords)}">
+    <link rel="icon" href="{BASE_URL}/favicon.ico" sizes="48x48">
     <link rel="canonical" href="{html.escape(canonical)}">
 
     <!-- Hreflang Alternates for Google Multi-Language Indexing -->
