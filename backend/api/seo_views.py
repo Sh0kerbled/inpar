@@ -1733,6 +1733,86 @@ SERVICES_DATA = {
 }
 
 
+# Mirrors frontend/src/pages/ProjectsPage.vue: update both when projects change
+PROJECT_SYSTEMS = {
+    "ru": {
+        "fire": "Пожарная сигнализация",
+        "access": "Контроль доступа",
+        "cctv": "Видеонаблюдение",
+        "lighting": "Автоматизация освещения",
+        "audio": "Аудиосистема",
+        "network": "Сетевая система",
+        "smart": "Умный дом KNX",
+        "parking": "Автопарковка",
+        "wifi": "Wi-Fi сеть",
+        "tv": "IP-телевидение",
+        "hvac": "Автоматизация HVAC",
+        "conference": "Конференц-система",
+        "phone": "Телефонная АТС",
+        "security": "Система безопасности",
+    },
+    "kz": {
+        "fire": "Өрт сигнализациясы",
+        "access": "Қолжетімділік бақылауы",
+        "cctv": "Бейнебақылау",
+        "lighting": "Жарықтандыруды автоматтандыру",
+        "audio": "Аудиожүйе",
+        "network": "Желілік жүйе",
+        "smart": "Смарт үй KNX",
+        "parking": "Автотұрақ",
+        "wifi": "Wi-Fi желісі",
+        "tv": "IP-теледидар",
+        "hvac": "HVAC автоматтандыру",
+        "conference": "Конференц-жүйе",
+        "phone": "Телефон АТС",
+        "security": "Қауіпсіздік жүйесі",
+    },
+    "en": {
+        "fire": "Fire Alarm",
+        "access": "Access Control",
+        "cctv": "CCTV",
+        "lighting": "Lighting Automation",
+        "audio": "Audio System",
+        "network": "Network System",
+        "smart": "Smart Home KNX",
+        "parking": "Auto Parking",
+        "wifi": "Wi-Fi Network",
+        "tv": "IP Television",
+        "hvac": "HVAC Automation",
+        "conference": "Conference System",
+        "phone": "PBX Phone",
+        "security": "Security System",
+    },
+}
+
+PROJECTS = [
+    ("Almaty Esentai Ritz Carlton Hotel", "Алматы", ["fire", "access", "cctv", "lighting", "conference"]),
+    ("Astana Khan Shatyr Shopping Mall", "Астана", ["fire"]),
+    ("Almaty AFD Building", "Алматы", ["access"]),
+    ("Almaty InterContinental Hotel", "Алматы", ["fire", "audio", "conference", "lighting"]),
+    ("Ekaterinburg MEGA Center", "Екатеринбург", ["fire", "cctv", "audio", "lighting"]),
+    ("Almaty Forum Shopping Mall", "Алматы", ["fire", "audio", "lighting"]),
+    ("Libya Tripoli El Nasr Hotel", "Триполи, Ливия", ["fire", "access", "security", "cctv", "lighting"]),
+    ("Almaty Holiday INN Hotel", "Алматы", ["cctv", "access", "security", "audio"]),
+    ("Shymkent MEGA Center", "Шымкент", ["cctv", "access", "security", "audio", "parking"]),
+    ("Astana EXPO 2017", "Астана", ["lighting", "fire"]),
+    ("Astana Military Academy", "Астана", ["lighting", "smart"]),
+    ("Almaty Beshagash KAIRAT Sport Complex", "Алматы", ["audio", "conference", "lighting", "smart", "tv"]),
+    ("Turkistan Hoca Ahmet Yesevi Religious Complex", "Туркестан", ["audio", "fire", "phone", "hvac"]),
+    ("Aktobe City Center Shopping Mall", "Актобе", ["fire", "audio", "cctv", "network", "lighting", "hvac"]),
+    ("Almaty KCELL Administration Building", "Алматы", ["fire", "access", "cctv", "parking", "conference"]),
+    ("Qyzylorda Bastau Business Center", "Қызылорда", ["fire", "cctv", "access", "conference", "audio", "hvac"]),
+    ("Almaty BN Plaza", "Алматы", ["audio"]),
+    ("Microsoft Almaty Main Office", "Алматы", ["conference"]),
+    ("NARXOZ University", "Алматы", ["audio", "conference", "lighting"]),
+    ("Almaty Orhun Medical Center", "Алматы", ["fire", "audio", "access", "network", "cctv"]),
+    ("Boroboe Golf Club VIP Villa", "Бурабай", ["fire", "cctv", "network", "smart", "hvac"]),
+    ("Almaty Golf Club VIP Villa", "Алматы", ["fire", "cctv", "security", "smart", "audio", "wifi", "hvac"]),
+    ("Almaty Arman VIP Home", "Алматы", ["fire", "cctv", "smart", "audio", "wifi", "hvac"]),
+    ("Almaty Yubileyni Villa", "Алматы", ["smart", "audio"]),
+    ("Shymkent Astana Motors", "Шымкент", ["cctv", "access", "security", "audio"]),
+]
+
 PRODUCT_SERVICE_LINKS = {
     "obt": ["sound-and-light", "fire-safety", "low-voltage-systems"],
     "lunatek": ["electrical-cabinets", "mcc-cabinets", "system-integration"],
@@ -2281,13 +2361,16 @@ def bot_render_view(request):
             <h2>{sec_titles[1]}</h2>
             <ul>{features_html}</ul>
 
-            <h2>{sec_titles[1]}</h2>
+            <h2>{sec_titles[2]}</h2>
             <ol>{stages_html}</ol>
 
-            {f'''<h2>{sec_titles[2]}</h2>
+            {f'''<h2>{sec_titles[3]}</h2>
             <div style="background-color: #252932; padding: 20px; border-radius: 8px; border: 1px solid #333842;">
                 {faqs_html}
             </div>''' if faqs_html else ''}
+
+            {f'''<h2>{sec_titles[5]}</h2>
+            <div>{rel_services_html}</div>''' if rel_services_html else ''}
             """
 
             return HttpResponse(_render_base_html(title, description, keywords, canonical, None, [schema_service, schema_faq], body_content, lang=lang, path=path), content_type="text/html; charset=utf-8")
@@ -2323,14 +2406,42 @@ def bot_render_view(request):
 
         body_content = f"""
         <span class="badge">Каталог / Catalog</span>
-        <h1>{title}</h1>
+        <h1>{title.split(" | ")[0]}</h1>
         <p>{description}</p>
         <div class="grid">{items_html}</div>
         """
         return HttpResponse(_render_base_html(title, description, keywords, canonical, None, [], body_content, lang=lang, path=path), content_type="text/html; charset=utf-8")
 
-    # 4. Default: Homepage /
-    canonical = f"{BASE_URL}{prefix}/" if prefix else f"{BASE_URL}/"
+    # 4. Projects: /projects
+    if route_path == 'projects':
+        canonical = f"{BASE_URL}{prefix}/projects"
+        title, description, h1 = {
+            "ru": ("Реализованные проекты — Отели, ТРЦ, бизнес-центры | INPAR.KZ",
+                   "Портфолио завершенных объектов компании INPAR: автоматизация зданий, пожарная безопасность, профессиональный звук и СКУД в Казахстане и СНГ.",
+                   "Реализованные проекты"),
+            "kz": ("Жүзеге асырылған жобалар — Қонақүйлер, сауда орталықтары, кеңселер | INPAR.KZ",
+                   "INPAR компаниясының аяқталған объектілері: ғимараттарды автоматтандыру, өрт сигнализациясы, аудиожүйелер және қолжетімділік бақылауы.",
+                   "Жүзеге асырылған жобалар"),
+            "en": ("Completed Projects — Hotels, Shopping Malls, Offices | INPAR.KZ",
+                   "Projects completed by INPAR: building automation, fire alarm, professional audio and access control in Kazakhstan and abroad.",
+                   "Completed Projects"),
+        }[lang]
+        keywords = "проекты умный дом, автоматизация отелей Алматы, слаботочные системы объекты, портфолио INPAR"
+        labels = PROJECT_SYSTEMS[lang]
+        items_html = "".join(
+            f'<div class="card"><h3>{html.escape(name)}</h3>'
+            + (f"<p>{html.escape(city)}</p>" if lang == "ru" else "")
+            + f'<p>{html.escape(", ".join(labels[k] for k in systems))}</p></div>'
+            for name, city, systems in PROJECTS
+        )
+        body_content = f'<h1>{h1}</h1><p>{description}</p><div class="grid">{items_html}</div>'
+        return HttpResponse(_render_base_html(title, description, keywords, canonical, None, [], body_content, lang=lang, path=path), content_type="text/html; charset=utf-8")
+
+    if route_path:
+        return HttpResponse("Page not found", status=404)
+
+    # 5. Default: Homepage /
+    canonical = f"{BASE_URL}{prefix or '/'}"
     home_meta = {
         "ru": {
             "title": "INPAR.KZ — Слаботочные системы, Индустриальная автоматизация, MCC, DDC и Умный дом в Алматы",
