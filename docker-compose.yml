@@ -6,11 +6,11 @@ services:
     environment:
       POSTGRES_DB: inpar_db
       POSTGRES_USER: inpar_user
-      POSTGRES_PASSWORD: inpar_pass
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set it in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
 
   backend:
     build:
@@ -26,13 +26,13 @@ services:
       - ./backend:/app
       - media_files:/app/media
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - DEBUG=False
-      - SECRET_KEY=dev-secret-key-change-in-production
+      - SECRET_KEY=${SECRET_KEY:?set it in .env}
       - DB_NAME=inpar_db
       - DB_USER=inpar_user
-      - DB_PASSWORD=inpar_pass
+      - DB_PASSWORD=${DB_PASSWORD:?set it in .env}
       - DB_HOST=db
       - DB_PORT=5432
       - ALLOWED_HOSTS=92.38.49.214,inpar.kz,www.inpar.kz,92.38.49.140,localhost,127.0.0.1
@@ -47,7 +47,7 @@ services:
     container_name: inpar_frontend
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       - backend
 
