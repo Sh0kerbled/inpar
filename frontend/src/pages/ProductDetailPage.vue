@@ -1,392 +1,272 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import { useProductStore } from "../stores/index";
+import { computed, onBeforeUnmount, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ArrowLeft, ShoppingCart, Tag, MessageCircle, Phone } from "lucide-vue-next";
-import ContactSection from "../components/ContactSection.vue";
-import AppFooter from "../components/AppFooter.vue";
-import { PHONE, WHATSAPP_DISPLAY } from "../utils/whatsapp";
+import { useRoute, useRouter } from "vue-router";
+import { ArrowLeft, ArrowRight, MessageCircle, Phone, RotateCcw } from "lucide-vue-next";
 import Navbar from "../components/Navbar.vue";
-import api from "../services/api";
-import { formatNiceKztPrice, calculateKztFromUsd, formatTenge } from "../services/price";
+import AppFooter from "../components/AppFooter.vue";
+import ContactSection from "../components/ContactSection.vue";
+import ProductCard from "../components/ProductCard.vue";
+import ProductGallery from "../components/ProductGallery.vue";
+import { useProduct } from "../composables/useProduct";
+import { NO_CATEGORY } from "../stores/catalog";
+import { productSeo, relatedServices } from "../content/catalog";
+import { formatNiceKztPrice, productPrices } from "../services/price";
 import { updateSEO } from "../utils/seo";
+import { waLink, PHONE, WHATSAPP_DISPLAY } from "../utils/whatsapp";
+
+const BASE_URL = "https://inpar.kz";
 
 const route = useRoute();
 const router = useRouter();
-const productStore = useProductStore();
 const { t, locale } = useI18n();
 const prefix = computed(() => (locale.value === "ru" ? "" : `/${locale.value}`));
+const { product, related, status, load, cancel } = useProduct();
 
-const exchangeRate = ref(460);
-const WHATSAPP_PHONE = "77019954217";
+// The same component serves every product, so follow the id, not just the mount.
+watch(
+  () => (route.name === "ProductDetail" ? route.params.id : null),
+  (id) => id && load(id),
+  { immediate: true },
+);
+onBeforeUnmount(cancel);
 
-// Локальный флаг готовности страницы — ждём оба запроса
-const isPageReady = ref(false);
+const canonical = computed(() => `${BASE_URL}${prefix.value}/products/${route.params.id}`);
+const prices = computed(() => (product.value ? productPrices(product.value) : {}));
+const inStock = computed(() => product.value?.stock_quantity > 0);
+const hasCategory = computed(() => !!product.value?.category_name && product.value.category_name !== NO_CATEGORY);
+const images = computed(() => {
+  const p = product.value;
+  if (!p) return [];
+  return [...new Set([p.main_image, ...(p.images || []).map((i) => i.image)].filter(Boolean))];
+});
+const services = computed(() => (product.value ? relatedServices(product.value) : []));
 
-onMounted(async () => {
-  // Fetch курса и товара идут параллельно
-  const rateRequest = api
-    .get("/exchange-rate/")
-    .then((res) => {
-      exchangeRate.value = res.data.rate;
-    })
-    .catch((err) => {
-      console.error("Failed to get exchange rate:", err);
-    });
+const mainPrice = computed(() => prices.value.retail || prices.value.wholesale || t("catalog.priceOnRequest"));
+const wholesaleText = computed(() => {
+  const { wholesale, minQty } = prices.value;
+  return wholesale ? `${t("catalog.wholesaleFrom", { qty: minQty })}: ${wholesale}` : "";
+});
 
-  const productRequest = productStore.getProduct(route.params.id);
+const orderLink = computed(() => {
+  if (!product.value) return waLink(locale.value);
+  const { retail } = prices.value;
+  const price = [retail, wholesaleText.value].filter(Boolean).join(", ") || t("catalog.priceOnRequest");
+  return waLink(locale.value, t("catalog.whatsappMessage", { name: product.value.name, price, url: canonical.value }));
+});
+const volumeLink = computed(() =>
+  waLink(locale.value, t("catalog.volumeMessage", { name: product.value?.name, url: canonical.value })),
+);
 
-  // Ждём оба запроса
-  await Promise.all([rateRequest, productRequest]);
+/* "Back to catalog" goes back in history when the catalog is there, keeping filters and position.
+   history.state.catalogDepth carries that through a chain of "similar products". */
+const catalogDepth = computed(() => {
+  if (!route.fullPath) return 0; // re-read history.state after every navigation
+  const state = window.history.state;
+  if (/^(\/(kz|en))?\/products\/?([?#]|$)/.test(state?.back || "")) return 1;
+  return state?.catalogDepth || 0;
+});
+const backToCatalog = (event) => {
+  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return; // new tab etc.
+  event.preventDefault();
+  if (catalogDepth.value) router.go(-catalogDepth.value);
+  else router.push(`${prefix.value}/products`);
+};
+const relatedLink = (id) => ({
+  path: `${prefix.value}/products/${id}`,
+  state: { catalogDepth: catalogDepth.value ? catalogDepth.value + 1 : 0 },
+});
 
-  isPageReady.value = true;
-
-  if (product.value) {
+/* SEO. Runs on every state change, so the previous product's title and JSON-LD never linger. */
+watch(
+  [product, status, locale],
+  () => {
+    if (route.name !== "ProductDetail") return;
+    const seo = productSeo[locale.value] || productSeo.ru;
+    const base = { url: canonical.value, path: `/products/${route.params.id}`, lang: locale.value };
     const p = product.value;
-    const title = `${p.name} — Купить в Алматы, цена, характеристики | INPAR.KZ`;
-    const desc = p.description ? `${p.description.slice(0, 150)}...` : `Купить ${p.name} в Алматы по цене ${formatTenge(productPriceKzt.value)}. Поставки, гарантия, монтаж от компании INPAR.`;
-    const img = p.main_image || "https://inpar.kz/assets/sticker-CGlHhmMq.png";
+    if (!p) {
+      updateSEO({ ...base, ...(status.value === "notFound" && { title: seo.notFound }) });
+      return;
+    }
+
+    const image = p.main_image || `${BASE_URL}/assets/sticker-CGlHhmMq.png`;
+    const own = locale.value === "ru" && p.description; // descriptions are written in Russian
+    const jsonLdProduct = {
+      "@context": "https://schema.org/",
+      "@type": "Product",
+      name: p.name,
+      image: [image],
+      description: p.description || p.name,
+      sku: p.sku || `INPAR-${p.id}`,
+    };
+    if (prices.value.retail) {
+      jsonLdProduct.offers = {
+        "@type": "Offer",
+        url: canonical.value,
+        priceCurrency: "KZT",
+        price: formatNiceKztPrice(p.price_kzt),
+        availability: `https://schema.org/${inStock.value ? "InStock" : "OutOfStock"}`,
+        seller: { "@type": "Organization", name: "INPAR.KZ" },
+      };
+    }
+    const crumbs = [
+      [seo.home, `${BASE_URL}${prefix.value || "/"}`],
+      [seo.catalog, `${BASE_URL}${prefix.value}/products`],
+      [p.name, canonical.value],
+    ];
 
     updateSEO({
-      title,
-      description: desc,
-      keywords: `${p.name}, купить ${p.name}, ${p.sku || ''}, звуковое оборудование Алматы, автоматизация Казахстан`,
-      image: img,
-      url: window.location.href,
+      ...base,
+      title: seo.title(p.name),
+      description: own ? `${p.description.slice(0, 150)}...` : seo.description(p.name, prices.value.retail),
+      keywords: seo.keywords(p.name, p.sku || ""),
+      image,
       jsonLd: [
-        {
-          "@context": "https://schema.org/",
-          "@type": "Product",
-          "name": p.name,
-          "image": [img],
-          "description": p.description || p.name,
-          "sku": p.sku || `INPAR-${p.id}`,
-          "offers": {
-            "@type": "Offer",
-            "url": window.location.href,
-            "priceCurrency": "KZT",
-            "price": String(productPriceKzt.value).replace(/[^0-9]/g, ""),
-            "availability": "https://schema.org/InStock",
-            "seller": {
-              "@type": "Organization",
-              "name": "INPAR.KZ"
-            }
-          }
-        },
+        jsonLdProduct,
         {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
-          "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Главная", "item": "https://inpar.kz/" },
-            { "@type": "ListItem", "position": 2, "name": "Каталог", "item": "https://inpar.kz/products" },
-            { "@type": "ListItem", "position": 3, "name": p.name, "item": window.location.href }
-          ]
-        }
-      ]
+          itemListElement: crumbs.map(([name, item], i) => ({ "@type": "ListItem", position: i + 1, name, item })),
+        },
+      ],
     });
-  }
-});
-
-const product = computed(() => productStore.currentProduct);
-
-const productPriceKzt = computed(() => {
-  const p = product.value;
-  if (!p) return "0";
-  const rawPrice = p.price_kzt
-    ? Number(p.price_kzt)
-    : calculateKztFromUsd(p.price_usd, exchangeRate.value);
-  return formatNiceKztPrice(rawPrice);
-});
-
-const productWholesalePriceKzt = computed(() => {
-  const p = product.value;
-  if (!p || p.wholesale_price_usd == null) return null;
-  const rawPrice = p.wholesale_price_kzt
-    ? Number(p.wholesale_price_kzt)
-    : calculateKztFromUsd(p.wholesale_price_usd, exchangeRate.value);
-  return formatNiceKztPrice(rawPrice);
-});
-
-const whatsappLink = computed(() => {
-  const current = product.value;
-  if (!current) return "#";
-
-  let priceInfo = "";
-  if (current.price_usd && Number(current.price_usd) > 0) {
-    priceInfo = `${formatTenge(productPriceKzt.value)}`;
-    if (productWholesalePriceKzt.value) {
-      priceInfo += ` | Опт от ${current.min_wholesale_quantity || 1} шт.: ${formatTenge(productWholesalePriceKzt.value)}`;
-    }
-  } else if (productWholesalePriceKzt.value) {
-    priceInfo = `Опт от ${current.min_wholesale_quantity || 1} шт.: ${formatTenge(productWholesalePriceKzt.value)}`;
-  } else {
-    priceInfo = `${formatTenge(productPriceKzt.value)}`;
-  }
-
-  const message = t("catalog.whatsappMessage", {
-    name: current.name,
-    price: priceInfo,
-    url: window.location.href,
-  });
-
-  return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`;
-});
-
-const relatedServices = computed(() => {
-  if (!product.value) return [];
-  const name = (product.value.name || "").toLowerCase();
-  const sku = (product.value.sku || "").toLowerCase();
-  const text = `${name} ${sku}`;
-  const list = [];
-  if (text.includes("obt") || text.includes("колонк") || text.includes("динамик") || text.includes("усилител") || text.includes("акустик")) {
-    list.push(
-      { slug: "sound-and-light", title: "Профессиональный звук и свет" },
-      { slug: "fire-safety", title: "Системы оповещения СОУЭ" },
-      { slug: "low-voltage-systems", title: "Слаботочные системы" }
-    );
-  } else if (text.includes("lunatek") || text.includes("инвертор") || text.includes("стабилизатор") || text.includes("sunark") || text.includes("аккум") || text.includes("батаре")) {
-    list.push(
-      { slug: "electrical-cabinets", title: "Электрошкафы и системы бесперебойного питания" },
-      { slug: "mcc-cabinets", title: "Шкафы управления MCC" },
-      { slug: "system-integration", title: "Комплексная системная интеграция" }
-    );
-  } else if (text.includes("dahua") || text.includes("dhi") || text.includes("контроллер") || text.includes("face") || text.includes("sprut") || text.includes("замок") || text.includes("кнопка")) {
-    list.push(
-      { slug: "cctv-access-control", title: "СКУД и Видеонаблюдение" },
-      { slug: "low-voltage-systems", title: "Слаботочные системы под ключ" },
-      { slug: "smart-home-knx", title: "Умный дом KNX" }
-    );
-  } else if (text.includes("temco") || text.includes("датчик") || text.includes("wts") || text.includes("dts") || text.includes("psn")) {
-    list.push(
-      { slug: "ddc-automation", title: "Шкафы автоматики ОВиК DDC" },
-      { slug: "bms-dispatching", title: "Диспетчеризация зданий BMS" },
-      { slug: "industrial-automation", title: "Индустриальная автоматизация" }
-    );
-  } else if (text.includes("шкаф") || text.includes("щит")) {
-    list.push(
-      { slug: "electrical-cabinets", title: "Электрические шкафы ВРУ и ГРЩ" },
-      { slug: "mcc-cabinets", title: "Шкафы управления двигателями MCC" },
-      { slug: "ddc-automation", title: "Шкафы автоматики DDC" }
-    );
-  } else {
-    list.push(
-      { slug: "low-voltage-systems", title: "Слаботочные системы" },
-      { slug: "electrical-cabinets", title: "Электрощитовое производство" },
-      { slug: "system-integration", title: "Системная интеграция" }
-    );
-  }
-  return list;
-});
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
-  <div class="min-h-screen bg-paper text-ink">
-    <Navbar />
+  <div class="min-h-screen bg-paper text-body">
+    <!-- On phones this page's own bar replaces the Navbar's once there is a price to show. -->
+    <Navbar :contact-bar="status !== 'ready'" />
 
-    <div class="max-w-7xl mx-auto px-6 lg:px-12 pt-36 pb-20">
-      <!-- Показываем загрузку пока НЕ готовы оба запроса -->
-      <div v-if="!isPageReady" class="flex items-center justify-center py-32">
-        <p class="text-[#5B5F66] font-normal">{{ t("catalog.loading") }}</p>
-      </div>
+    <main class="pt-[72px]">
+      <div class="max-w-[1320px] mx-auto px-5 lg:px-16 pt-2 pb-14" :aria-busy="status === 'loading'">
+        <nav>
+          <a :href="`${prefix}/products`" class="inline-flex h-12 items-center gap-2 text-base font-semibold text-ink hover:text-brand" @click="backToCatalog">
+            <ArrowLeft class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.backToCatalog") }}
+          </a>
+        </nav>
 
-      <div
-        v-else-if="!product"
-        class="flex flex-col items-center justify-center py-32 gap-4"
-      >
-        <p class="text-[#5B5F66] font-normal">{{ t("catalog.notFound") }}</p>
-        <button
-          @click="router.push(`${prefix}/products`)"
-          class="text-sm text-[#B45309] hover:text-[#B45309] transition-colors font-normal"
-        >
-          ← {{ t("catalog.backToCatalog", "Вернуться в каталог") }}
-        </button>
-      </div>
-
-      <div v-else>
-        <button
-          @click="router.push(`${prefix}/products`)"
-          class="flex items-center gap-2 text-sm text-[#5B5F66] hover:text-[#15171A] transition-colors duration-200 mb-12 font-normal"
-        >
-          <ArrowLeft class="w-4 h-4" :stroke-width="1.5" />
-          {{ t("catalog.title") }}
-        </button>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-16">
-          <div
-            class="aspect-square bg-white border border-[#D9D5CC] rounded-2xl p-6 flex items-center justify-center overflow-hidden shadow-2xl"
-          >
-            <img
-              v-if="product.main_image"
-              :src="product.main_image"
-              :alt="product.name"
-              class="max-w-full max-h-full object-contain transition-transform duration-300 hover:scale-105"
-            />
-            <div
-              v-else
-              class="w-full h-full flex items-center justify-center text-[#5B5F66]/30"
-            >
-              <ShoppingCart class="w-16 h-16" :stroke-width="1" />
-            </div>
-          </div>
-
-          <div class="flex flex-col justify-center">
-            <!-- Badges: Category, SKU, Wholesale -->
-            <div class="flex flex-wrap items-center gap-3 mb-6">
-              <div
-                v-if="product.category_name && product.category_name !== 'Без категории'"
-                class="flex items-center gap-1.5 px-3 py-1 bg-[#B45309]/15 border border-[#B45309]/40 text-[#B45309] text-xs font-normal tracking-wider rounded-full"
-              >
-                <Tag class="w-3.5 h-3.5" :stroke-width="1.5" />
-                <span>{{ product.category_name }}</span>
-              </div>
-
-              <div
-                v-if="product.sku"
-                class="px-3 py-1 bg-[#FFFFFF] border border-[#D9D5CC] text-[#5B5F66] text-xs font-mono rounded-full"
-              >
-                Арт: {{ product.sku }}
-              </div>
-
-              <div
-                v-if="product.wholesale_price_usd"
-                class="px-3 py-1 bg-[#B45309]/15 border border-[#B45309]/50 text-[#B45309] text-xs font-medium tracking-wide rounded-full flex items-center gap-1.5"
-              >
-                <span class="w-1.5 h-1.5 rounded-full bg-[#B45309] animate-pulse"></span>
-                <span>Доступен опт</span>
-              </div>
-            </div>
-
-            <h1
-              class="text-4xl lg:text-5xl font-semibold tracking-tight text-[#15171A] mb-6"
-            >
-              {{ product.name }}
-            </h1>
-
-            <p
-              v-if="product.description" class="text-body text-lg leading-relaxed mb-8"
-            >
-              {{ product.description }}
-            </p>
-
-            <!-- Розничная цена (если есть) -->
-            <div v-if="product.price_usd && Number(product.price_usd) > 0" class="mb-4">
-              <span class="text-base text-muted block mb-1">
-                Розничная цена
-              </span>
-              <div class="flex items-baseline gap-3">
-                <div class="flex items-baseline gap-1">
-                  <span class="text-4xl font-semibold text-ink">
-                    {{ formatTenge(productPriceKzt) }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Блок оптовой цены (если есть) -->
-            <div
-              v-if="product.wholesale_price_usd"
-              class="mb-6 p-4 rounded-xl border border-[#B45309]/40 bg-[#B45309]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg shadow-[#B45309]/5"
-            >
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full bg-[#B45309] animate-pulse"></span>
-                  <span class="text-base text-brand-dark font-semibold">
-                    Оптовая цена
-                  </span>
-                </div>
-                <p class="text-xs text-[#5B5F66] mt-1 font-normal">
-                  При заказе от <strong class="text-[#15171A]">{{ product.min_wholesale_quantity || 1 }} шт.</strong>
-                </p>
-              </div>
-              <div class="text-left sm:text-right">
-                <div class="text-2xl font-normal text-[#15171A]">
-                  {{ formatTenge(productWholesalePriceKzt) }}
-                </div>
-                <div class="text-sm text-muted">{{ t("catalog.pieces", "шт.") }}</div>
-              </div>
-            </div>
-
-            <!-- Наличие на складе (всего) -->
-            <div class="mb-8">
-              <div
-                v-if="product.stock_quantity > 0"
-                class="flex items-center gap-2 text-sm text-[#B45309] font-normal"
-              >
-                <span class="w-2 h-2 rounded-full bg-[#B45309] animate-pulse"></span>
-                <span>{{ t("catalog.totalStock", "В наличии на складе:") }} <strong>{{ product.stock_quantity }} {{ t("catalog.pieces", "шт.") }}</strong></span>
-              </div>
-              <div v-else class="flex items-center gap-2 text-sm text-[#5B5F66]/60 font-normal">
-                <span class="w-2 h-2 rounded-full bg-[#5B5F66]/40"></span>
-                <span>{{ t("catalog.outOfStock") }}</span>
-              </div>
-            </div>
-
-            <a
-              :href="whatsappLink"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="group inline-flex items-center justify-center gap-2.5 w-full sm:w-fit px-8 py-3.5 bg-[#0E7A3E] hover:bg-[#0A5E2F] text-[#FFFFFF] font-medium rounded-lg transition-all duration-200 active:scale-[0.98] mb-10"
-            >
-              <MessageCircle
-                class="w-5 h-5 transition-transform duration-200 group-hover:scale-110"
-                :stroke-width="2"
-              />
-              {{ t("catalog.contactWhatsapp", "Связаться в WhatsApp") }}
-            </a>
-            <div class="flex flex-wrap gap-3 -mt-6 mb-10">
-              <a href="#contact" class="inline-flex items-center h-12 px-6 rounded-lg border-[1.5px] border-ink text-ink font-semibold hover:bg-ink hover:text-white transition-colors">
-                {{ { ru: "Запросить цену на объём", kz: "Көлемге баға сұрау", en: "Request a volume price" }[locale] }}
-              </a>
-              <a :href="`tel:${PHONE}`" class="inline-flex items-center gap-2 h-12 px-4 text-ink font-semibold hover:text-brand">
-                <Phone class="w-5 h-5" aria-hidden="true" /> {{ WHATSAPP_DISPLAY }}
-              </a>
-            </div>
-
-            <div class="h-px bg-[#D9D5CC] mb-10" />
-
-            <div v-if="product.characteristics?.length" class="space-y-3">
-              <p
-                class="text-base text-ink font-semibold mb-4"
-              >
-                {{ t("catalog.characteristics", "Характеристики") }}
-              </p>
-              <div
-                v-for="char in product.characteristics"
-                :key="char.id"
-                class="flex justify-between items-center py-3 border-b border-[#D9D5CC]/50"
-              >
-                <span class="text-base text-muted">{{
-                  char.name
-                }}</span>
-                <span class="text-base text-ink font-medium">{{
-                  char.value
-                }}</span>
-              </div>
-            </div>
-
-            <!-- Применяется в инженерных решениях (Семантическая перелинковка) -->
-            <div v-if="relatedServices.length" class="mt-8 pt-8 border-t border-[#D9D5CC]">
-              <p class="text-base text-ink font-semibold mb-3">
-                Применяется в инженерных решениях
-              </p>
-              <div class="flex flex-wrap gap-2">
-                <router-link
-                  v-for="s in relatedServices"
-                  :key="s.slug"
-                  :to="`${prefix}/services/${s.slug}`"
-                  class="px-3.5 py-1.5 rounded-lg border border-[#D9D5CC] hover:border-[#B45309] bg-[#FFFFFF] hover:bg-[#F4F2ED] text-xs text-[#B45309] transition-all flex items-center gap-1.5"
-                >
-                  <span>{{ s.title }}</span>
-                  <span>→</span>
-                </router-link>
-              </div>
-            </div>
+        <div v-if="status === 'loading'" class="grid gap-6 lg:grid-cols-2 lg:gap-14">
+          <p class="sr-only" role="status">{{ t("catalog.loading") }}</p>
+          <div aria-hidden="true" class="mx-auto aspect-square w-full max-w-[560px] rounded-lg border border-line bg-white lg:max-w-[min(560px,max(320px,calc(100svh-260px)))] motion-safe:animate-pulse"></div>
+          <div aria-hidden="true" class="flex flex-col gap-4 motion-safe:animate-pulse">
+            <div class="h-9 w-4/5 rounded bg-line/60"></div>
+            <div class="h-9 w-2/5 rounded bg-line/60"></div>
+            <div class="mt-3 h-12 w-1/2 rounded bg-line/60"></div>
+            <div class="h-6 w-1/3 rounded bg-line/60"></div>
+            <div class="mt-3 h-[60px] w-full rounded-md bg-line/60 sm:w-72"></div>
+            <div class="h-12 w-full rounded-md bg-line/60 sm:w-96"></div>
           </div>
         </div>
+
+        <div v-else-if="status !== 'ready'" class="flex flex-col items-center gap-3 py-20 text-center" role="alert">
+          <h1 v-if="status === 'notFound'" class="text-3xl font-semibold text-ink">{{ t("catalog.productNotFound") }}</h1>
+          <p class="max-w-[44ch] text-lg">{{ t(status === "notFound" ? "catalog.productNotFoundHint" : "catalog.productError") }}</p>
+          <div class="mt-3 flex flex-wrap justify-center gap-3">
+            <button v-if="status === 'error'" type="button" class="inline-flex h-12 cursor-pointer items-center gap-2 rounded-md bg-ink px-6 font-semibold text-white hover:bg-body" @click="load(route.params.id)">
+              <RotateCcw class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.retry") }}
+            </button>
+            <router-link :to="`${prefix}/products`" class="inline-flex h-12 items-center rounded-md border-[1.5px] border-ink px-6 font-semibold text-ink hover:bg-ink hover:text-white">
+              {{ t("catalog.openCatalog") }}
+            </router-link>
+          </div>
+        </div>
+
+        <div v-else class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-14">
+          <ProductGallery :key="product.id" :images="images" :name="product.name" class="min-w-0 lg:sticky lg:top-24" />
+
+          <div class="min-w-0">
+            <p v-if="hasCategory || product.sku" class="mb-2 flex flex-wrap gap-x-4 text-base text-muted">
+              <span v-if="hasCategory">{{ product.category_name }}</span>
+              <span v-if="product.sku">{{ t("catalog.sku") }}: <span class="text-ink">{{ product.sku }}</span></span>
+            </p>
+            <h1 class="mb-4 text-2xl sm:text-[28px] lg:text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink wrap-anywhere">{{ product.name }}</h1>
+
+            <div class="mb-4">
+              <p v-if="prices.retail" class="text-base text-muted">{{ t("catalog.retailPrice") }}</p>
+              <p v-else-if="prices.wholesale" class="text-base text-muted">{{ t("catalog.wholesaleFrom", { qty: prices.minQty }) }}</p>
+              <p class="font-bold tracking-[-0.02em] text-ink" :class="prices.retail || prices.wholesale ? 'text-[38px] leading-tight' : 'text-2xl'">{{ mainPrice }}</p>
+              <p v-if="prices.retail && prices.wholesale" class="mt-2 inline-block rounded-md bg-sand px-3 py-1.5 text-lg text-ink">
+                {{ t("catalog.wholesaleFrom", { qty: prices.minQty }) }}: <span class="font-bold whitespace-nowrap">{{ prices.wholesale }}</span>
+              </p>
+              <p class="mt-2 text-lg font-medium" :class="inStock ? 'text-wa' : 'text-muted'">
+                {{ inStock ? t("catalog.inStockQty", { qty: product.stock_quantity }) : t("catalog.outOfStock") }}
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-3 sm:items-start">
+              <a :href="orderLink" target="_blank" rel="noopener" class="inline-flex h-[60px] items-center justify-center gap-3 rounded-md bg-wa px-8 text-lg font-semibold text-white transition-colors hover:bg-wa-dark">
+                <MessageCircle class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.contactWhatsapp") }}
+              </a>
+              <div class="flex flex-wrap gap-3">
+                <a :href="`tel:${PHONE}`" class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-[1.5px] border-ink px-5 font-semibold text-ink transition-colors hover:bg-ink hover:text-white sm:flex-none">
+                  <Phone class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.call") }}<span class="max-sm:sr-only whitespace-nowrap">{{ WHATSAPP_DISPLAY }}</span>
+                </a>
+                <a :href="volumeLink" target="_blank" rel="noopener" class="inline-flex min-h-12 flex-1 items-center justify-center rounded-md border-[1.5px] border-line bg-white px-5 py-1 text-center leading-snug font-semibold text-ink transition-colors hover:border-ink sm:flex-none">
+                  {{ t("catalog.volumePrice") }}
+                </a>
+              </div>
+            </div>
+
+            <section v-if="product.description" class="mt-8 border-t border-line pt-6">
+              <h2 class="mb-2 text-xl font-semibold text-ink">{{ t("catalog.descriptionTitle") }}</h2>
+              <p class="max-w-[64ch] whitespace-pre-line wrap-anywhere">{{ product.description }}</p>
+            </section>
+
+            <section v-if="product.characteristics?.length" class="mt-8">
+              <h2 class="mb-3 text-xl font-semibold text-ink">{{ t("catalog.characteristics") }}</h2>
+              <dl class="border-t border-line">
+                <div v-for="char in product.characteristics" :key="char.id" class="grid grid-cols-[2fr_3fr] gap-4 border-b border-line py-3">
+                  <dt class="text-muted wrap-anywhere">{{ char.name }}</dt>
+                  <dd class="font-medium text-ink wrap-anywhere">{{ char.value }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section v-if="services.length" class="mt-8 border-t border-line pt-6">
+              <h2 class="mb-3 text-xl font-semibold text-ink">{{ t("catalog.applications") }}</h2>
+              <ul class="flex flex-wrap gap-2">
+                <li v-for="s in services" :key="s.slug">
+                  <router-link :to="`${prefix}/services/${s.slug}`" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-line bg-white px-4 py-1.5 text-base leading-snug font-medium text-ink hover:border-ink">
+                    {{ s.title[locale] || s.title.ru }} <ArrowRight class="w-4 h-4 shrink-0 text-brand" aria-hidden="true" />
+                  </router-link>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <section v-if="status === 'ready' && related.length" class="mt-16">
+          <h2 class="mb-5 text-[clamp(24px,2.6vw,34px)] leading-tight font-semibold tracking-[-0.02em] text-ink">
+            {{ t(hasCategory ? "catalog.similar" : "catalog.other") }}
+          </h2>
+          <ul class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            <li v-for="item in related" :key="item.id">
+              <ProductCard :product="item" :to="relatedLink(item.id)" heading="h3" />
+            </li>
+          </ul>
+        </section>
       </div>
-    </div>
+    </main>
+
     <ContactSection />
     <AppFooter />
+
+    <!-- Phones and tablets: price and order button stay under the thumb. body already has room for it. -->
+    <div v-if="status === 'ready'" class="lg:hidden fixed bottom-0 inset-x-0 z-40 flex items-center gap-2.5 border-t border-line bg-white px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <p class="min-w-0 flex-1 font-bold leading-tight text-ink" :class="prices.retail || prices.wholesale ? 'text-xl' : 'text-base'">
+        {{ mainPrice }}
+        <span v-if="!prices.retail && prices.wholesale" class="block text-[13px] font-normal text-muted">{{ t("catalog.wholesaleFrom", { qty: prices.minQty }) }}</span>
+      </p>
+      <a :href="`tel:${PHONE}`" :aria-label="t('catalog.call')" class="max-[359px]:hidden inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-line text-ink">
+        <Phone class="w-5 h-5" aria-hidden="true" />
+      </a>
+      <a :href="orderLink" target="_blank" rel="noopener" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-wa px-4 font-semibold text-white">
+        <MessageCircle class="w-5 h-5" aria-hidden="true" /> WhatsApp
+      </a>
+    </div>
   </div>
 </template>

@@ -101,7 +101,8 @@ const router = createRouter({
   routes,
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
-      return savedPosition;
+      // Restore at once: the CSS smooth scrolling would animate from the top.
+      return { ...savedPosition, behavior: "instant" };
     }
     if (to.hash) {
       return {
@@ -109,7 +110,12 @@ const router = createRouter({
         behavior: "smooth",
       };
     }
-    return { top: 0 };
+    // Catalog filters live in the query: changing them must not jump the page.
+    if (to.name === "Products" && from.name === "Products" && to.path === from.path) {
+      return false;
+    }
+    // The shop pages start at the top at once, without a smooth ride up from a long list.
+    return { top: 0, behavior: ["Products", "ProductDetail"].includes(to.name) ? "instant" : "auto" };
   },
 });
 

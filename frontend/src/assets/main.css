@@ -64,5 +64,5 @@ body {
 
 /* Room for the fixed call/WhatsApp bar on phones and tablets. */
 @media (max-width: 1023px) {
-  body { padding-bottom: 76px; }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }

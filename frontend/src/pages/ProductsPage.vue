@@ -1,368 +1,266 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  Search,
-  ShoppingCart,
-  TrendingUp,
-  Package,
-  ChevronDown,
-  X,
-} from "lucide-vue-next";
-import { useProductStore } from "../stores/index";
+import { useRoute, useRouter } from "vue-router";
+import { useIntersectionObserver } from "@vueuse/core";
+import { ChevronDown, MessageCircle, PackageSearch, RotateCcw, Search, X } from "lucide-vue-next";
 import Navbar from "@/components/Navbar.vue";
 import AppFooter from "@/components/AppFooter.vue";
-import api from "../services/api";
-import { formatNiceKztFromUsd, formatTenge } from "../services/price";
+import ProductCard from "@/components/ProductCard.vue";
+import ProductCardSkeleton from "@/components/ProductCardSkeleton.vue";
+import { useCatalogStore, filtersFromQuery, PAGE_SIZE } from "../stores/catalog";
+import { catalogSeo } from "../content/catalog";
 import { updateSEO } from "../utils/seo";
+import { waLink } from "../utils/whatsapp";
 
+const SEARCH_DELAY = 300;
+const PRELOAD_MARGIN = 400; // px below the screen at which the next page is requested
+const CACHE_AGE = 5 * 60 * 1000;
+
+const route = useRoute();
+const router = useRouter();
 const { t, locale } = useI18n();
+const catalog = useCatalogStore();
 const prefix = computed(() => (locale.value === "ru" ? "" : `/${locale.value}`));
-const productStore = useProductStore();
 
-const searchQuery = ref("");
-const selectedCategory = ref("");
-const sortBy = ref("");
-const categories = ref([]);
-const exchangeRate = ref(null);
+// The route changes before this page is unmounted, so ignore every other route.
+const onCatalog = () => route.name === "Products";
+const filters = computed(() => filtersFromQuery(route.query));
+const hasFilters = computed(() => Object.values(filters.value).some(Boolean));
 
-const displayExchangeRate = computed(() => {
-  return exchangeRate.value ? Number(exchangeRate.value).toFixed(2) : "...";
-});
+/* Filters: URL query -> store */
+const searchText = ref(filters.value.search);
+let writtenSearch = filters.value.search; // what this page last put into the URL
+let searchTimer;
 
-const search = async () => {
-  const params = {};
-  if (searchQuery.value) params.search = searchQuery.value;
-  if (selectedCategory.value) params.category = selectedCategory.value;
-  if (sortBy.value) params.ordering = sortBy.value;
-  await productStore.getProducts(params);
+const resultsTop = ref(null);
+// After a filter change, don't leave the visitor in the middle of the new list.
+const scrollToResults = () => {
+  const el = resultsTop.value;
+  if (el && el.getBoundingClientRect().top < 144) el.scrollIntoView({ behavior: "instant", block: "start" });
 };
 
-const resetFilters = async () => {
-  searchQuery.value = "";
-  selectedCategory.value = "";
-  sortBy.value = "";
-  await search();
+// Coming back from a product keeps the list however old it is, or the scroll position would be lost.
+const cameBack = !!window.history.state?.forward;
+
+watch(
+  () => (onCatalog() ? JSON.stringify(filters.value) : null),
+  (value, previous) => {
+    if (!value) return;
+    const wanted = JSON.parse(value);
+    if (wanted.search !== writtenSearch) {
+      // The URL changed from outside (link, reset, Back): show it in the input.
+      clearTimeout(searchTimer);
+      searchText.value = writtenSearch = wanted.search;
+    }
+    catalog.load(wanted, { maxAge: previous === undefined && !cameBack ? CACHE_AGE : Infinity });
+    if (previous !== undefined) scrollToResults();
+  },
+  { immediate: true },
+);
+catalog.loadCategories();
+
+const setQuery = (patch) => {
+  const query = { ...route.query, ...patch };
+  for (const name of Object.keys(patch)) if (!query[name]) delete query[name];
+  router.replace({ query });
 };
 
-onMounted(async () => {
-  try {
-    const rateResponse = await api.get("/exchange-rate/");
-    exchangeRate.value = rateResponse.data.rate;
-  } catch (err) {
-    console.error("Failed to get exchange rate:", err);
+const applySearch = () => {
+  clearTimeout(searchTimer);
+  writtenSearch = searchText.value.trim();
+  if (onCatalog() && writtenSearch !== filters.value.search) setQuery({ search: writtenSearch });
+};
+const onSearchInput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applySearch, SEARCH_DELAY);
+};
+onBeforeUnmount(() => clearTimeout(searchTimer));
+
+const resetFilters = () => {
+  clearTimeout(searchTimer);
+  searchText.value = writtenSearch = "";
+  setQuery({ search: "", category: "", ordering: "" });
+};
+
+const retry = () => catalog.load(filters.value);
+
+/* Infinite scroll */
+const sentinel = ref(null);
+const grid = ref(null);
+
+const loadIfNear = async () => {
+  await nextTick();
+  const el = sentinel.value;
+  if (el && catalog.canLoadMore && el.getBoundingClientRect().top <= window.innerHeight + PRELOAD_MARGIN) {
+    catalog.loadMore();
   }
+};
+useIntersectionObserver(
+  sentinel,
+  (entries) => entries.at(-1).isIntersecting && loadIfNear(),
+  { rootMargin: `0px 0px ${PRELOAD_MARGIN}px 0px` },
+);
+// The observer stays silent while the sentinel remains visible (tall screens): look again after each page.
+watch(() => catalog.canLoadMore, (can) => can && loadIfNear(), { flush: "post" });
 
-  categories.value = await productStore.getCategories();
-  await search();
-
-  updateSEO({
-    title: "Каталог оборудования — Звуковые системы, датчики и автоматика | INPAR.KZ",
-    description: "Каталог сертифицированного оборудования для системной интеграции, звука и автоматизации в Алматы. Розничные и оптовые поставки в Казахстане от компании INPAR.",
-    keywords: "каталог оборудования умный дом, акустика Алматы, датчики BMS, слаботочное оборудование Казахстан, купить акустику, INPAR",
-    url: "https://inpar.kz/products"
-  });
-});
-
-const displayProducts = computed(() => productStore.products || []);
-
-const getProductPriceKzt = (product) => {
-  if (!product) return "0";
-  return formatNiceKztFromUsd(product.price_usd, exchangeRate.value);
+const showMore = async () => {
+  const before = catalog.items.length;
+  await catalog.loadMore();
+  await nextTick();
+  // Keyboard users continue from the first new product, not from the button below them.
+  if (catalog.items.length > before) grid.value?.querySelectorAll("a")[before]?.focus({ preventScroll: true });
 };
 
-const getProductWholesalePriceKzt = (product) => {
-  if (!product || product.wholesale_price_usd == null) return null;
-  return formatNiceKztFromUsd(product.wholesale_price_usd, exchangeRate.value);
-};
+/* What to show */
+const firstLoad = computed(() => catalog.isLoading && !catalog.items.length);
+const isEmpty = computed(() => !catalog.isLoading && !catalog.error && !catalog.items.length);
+const appending = computed(() =>
+  catalog.isLoadingMore ? Math.max(1, Math.min(PAGE_SIZE, catalog.count - catalog.items.length)) : 0,
+);
+const askLink = computed(() =>
+  waLink(
+    locale.value,
+    filters.value.search
+      ? t("catalog.askMessageQuery", { query: filters.value.search })
+      : t("catalog.askMessage"),
+  ),
+);
+
+watch(
+  locale,
+  (l) => {
+    if (!onCatalog()) return;
+    updateSEO({
+      ...(catalogSeo[l] || catalogSeo.ru),
+      url: `https://inpar.kz${prefix.value}/products`,
+      path: "/products",
+      lang: l,
+    });
+  },
+  { immediate: true },
+);
+
+const gridClass = "grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4";
 </script>
 
 <template>
   <Navbar />
-  <div
-    class="min-h-screen bg-paper text-[#15171A] pt-32 pb-20 relative overflow-hidden"
-  >
+  <main class="min-h-screen bg-paper pt-[72px] pb-16 text-body">
+    <header class="max-w-[1320px] mx-auto px-5 lg:px-16 pt-5 pb-4 lg:pt-8">
+      <h1 class="text-[clamp(30px,3.4vw,44px)] leading-tight font-semibold tracking-[-0.025em] text-ink">{{ t("catalog.title") }}</h1>
+      <p class="text-base sm:text-lg leading-snug">{{ t("catalog.description") }}</p>
+    </header>
 
-    <div class="max-w-7xl mx-auto px-6 lg:px-12 relative">
-      <div
-        class="mb-16 text-center"
-      >
-        <div class="inline-flex items-center gap-3 mb-4">
-          <div class="h-px w-6 bg-linear-to-r from-transparent to-[#B45309]" />
-          <span
-            class="text-[#B45309] text-xs tracking-[0.15em] uppercase font-normal"
-          >
-            {{ t("catalog.badge") }}
-          </span>
-          <div class="h-px w-6 bg-linear-to-l from-transparent to-[#B45309]" />
+    <!-- Sticks under the Navbar, and moves to the top edge when the Navbar hides itself. -->
+    <div class="sticky top-[72px] [html[data-nav-hidden]_&]:top-0 z-30 border-y border-line bg-paper [transition:top_0.3s_cubic-bezier(0.22,1,0.36,1)]">
+      <form role="search" class="max-w-[1320px] mx-auto px-5 lg:px-16 py-2 flex gap-2 sm:gap-3" @submit.prevent="applySearch">
+        <div class="relative flex-1 min-w-0">
+          <Search class="pointer-events-none absolute left-3 top-1/2 w-5 h-5 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input
+            v-model="searchText"
+            type="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            maxlength="100"
+            :aria-label="t('catalog.search')"
+            :placeholder="t('catalog.searchPlaceholder')"
+            class="h-12 w-full rounded-md border border-line bg-white pl-10 pr-3 text-base text-ink placeholder:text-muted focus:border-ink"
+            @input="onSearchInput"
+          />
         </div>
-        <h1 class="text-5xl lg:text-6xl font-bold tracking-tight mb-4">
-          {{ t("catalog.title") }}
-        </h1>
-        <p class="text-[#5B5F66] text-lg font-normal max-w-2xl mx-auto">
-          {{ t("catalog.description") }}
-        </p>
+        <div class="relative w-[9.5rem] shrink-0 sm:w-60">
+          <select
+            :value="filters.ordering"
+            :aria-label="t('catalog.sorting')"
+            class="h-12 w-full cursor-pointer appearance-none truncate rounded-md border border-line bg-white pl-3 pr-8 text-base text-ink focus:border-ink"
+            @change="setQuery({ ordering: $event.target.value })"
+          >
+            <option value="">{{ t("catalog.sortDefault") }}</option>
+            <option value="price_usd">{{ t("catalog.sortPriceAsc") }}</option>
+            <option value="-price_usd">{{ t("catalog.sortPriceDesc") }}</option>
+            <option value="name">{{ t("catalog.sortName") }}</option>
+            <option value="-created_at">{{ t("catalog.sortNew") }}</option>
+          </select>
+          <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 w-4 h-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+        </div>
+      </form>
+    </div>
+
+    <div class="max-w-[1320px] mx-auto px-5 lg:px-16 pt-3">
+      <!-- With the page's scroll-padding this lands just under the Navbar and the toolbar. -->
+      <div ref="resultsTop" class="scroll-mt-16"></div>
+
+      <div v-if="catalog.visibleCategories.length" role="group" :aria-label="t('catalog.category')" class="-mx-5 flex gap-2 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+        <button
+          v-for="cat in [{ id: '', name: t('catalog.allCategories') }, ...catalog.visibleCategories]"
+          :key="cat.id"
+          type="button"
+          class="h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-4 text-base font-medium transition-colors"
+          :class="filters.category === String(cat.id) ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:border-ink'"
+          :aria-pressed="filters.category === String(cat.id)"
+          @click="setQuery({ category: String(cat.id) })"
+        >
+          {{ cat.name }}
+          <span v-if="cat.products_count" class="ml-1 tabular-nums opacity-75">{{ cat.products_count }}</span>
+        </button>
       </div>
 
-      <div
-        class="mb-16"
-      >
-        <div
-          class="bg-[#FFFFFF]/80 border border-[#D9D5CC] backdrop-blur-sm rounded-2xl shadow-xl shadow-black/20 overflow-hidden"
-        >
-          <div
-            class="flex flex-col lg:flex-row lg:items-center gap-4 p-6 border-b border-[#D9D5CC]/70"
-          >
+      <div class="flex min-h-12 items-center justify-between gap-3">
+        <p aria-live="polite" class="text-base text-muted">
+          <template v-if="!firstLoad && !catalog.error">{{ t("catalog.found", { count: catalog.count }) }}</template>
+        </p>
+        <button v-if="hasFilters && !isEmpty" type="button" class="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 text-base font-semibold text-ink hover:text-brand" @click="resetFilters">
+          <X class="w-4 h-4" aria-hidden="true" /> {{ t("catalog.resetFilters") }}
+        </button>
+      </div>
 
-            <div class="relative flex-1">
-              <Search
-                class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B5F66] pointer-events-none"
-              />
-              <input
-                v-model="searchQuery"
-                type="search"
-                :aria-label="t('catalog.search')"
-                :placeholder="t('catalog.searchPlaceholder')"
-                class="w-full pl-12 pr-32 py-3.5 bg-[#FFFFFF]/60 border border-[#D9D5CC] text-[#15171A] placeholder-[#5B5F66] rounded-xl focus:outline-none focus:border-[#B45309] focus:ring-2 focus:ring-[#B45309]/20 transition-all duration-300 font-normal text-base"
-                @keyup.enter="search"
-              />
-              <button
-                @click="search"
-                class="absolute right-1.5 top-1/2 -translate-y-1/2 px-5 py-2 bg-[#B45309] hover:bg-[#B45309]/90 text-white text-sm font-medium rounded-lg transition-colors duration-200 active:scale-[0.97]"
-              >
-                {{ t("catalog.search") }}
-              </button>
-            </div>
-          </div>
+      <section :aria-label="t('catalog.title')" :aria-busy="catalog.isLoading || catalog.isLoadingMore">
+        <div v-if="catalog.error" role="alert" class="flex flex-col items-center gap-5 py-16 text-center">
+          <p class="max-w-[44ch] text-lg text-ink">{{ t("catalog.loadError") }}</p>
+          <button type="button" class="inline-flex h-12 cursor-pointer items-center gap-2 rounded-md bg-ink px-6 font-semibold text-white hover:bg-body" @click="retry">
+            <RotateCcw class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.retry") }}
+          </button>
+        </div>
 
-          <div class="flex flex-wrap items-center gap-3 p-6">
-            <div class="relative group">
-              <select
-                v-model="selectedCategory"
-                :aria-label="t('catalog.category')"
-                class="peer appearance-none pl-4 pr-9 py-2.5 bg-[#FFFFFF]/60 border border-[#D9D5CC] text-[#15171A] rounded-full focus:outline-none focus:border-[#B45309] focus:ring-1 focus:ring-[#B45309]/30 transition-all duration-200 font-normal text-sm cursor-pointer hover:border-[#B45309]/40 min-w-[170px]"
-                :class="
-                  selectedCategory ? 'border-[#B45309]/50 text-[#B45309]' : ''
-                "
-                @change="search"
-              >
-                <option value="" class="bg-[#FFFFFF] text-[#15171A]">
-                  {{ t("catalog.allCategories") }}
-                </option>
-                <option
-                  v-for="cat in categories"
-                  :key="cat.id"
-                  :value="cat.id"
-                  class="bg-[#FFFFFF] text-[#15171A]"
-                >
-                  {{ cat.name }}
-                </option>
-              </select>
-              <ChevronDown
-                class="absolute right-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none transition-transform duration-200 peer-focus:rotate-180"
-                :class="selectedCategory ? 'text-[#B45309]' : 'text-[#5B5F66]'"
-              />
-            </div>
-
-            <div class="relative group">
-              <select
-                v-model="sortBy"
-                :aria-label="t('catalog.sorting')"
-                class="peer appearance-none pl-4 pr-9 py-2.5 bg-[#FFFFFF]/60 border border-[#D9D5CC] text-[#15171A] rounded-full focus:outline-none focus:border-[#B45309] focus:ring-1 focus:ring-[#B45309]/30 transition-all duration-200 font-normal text-sm cursor-pointer hover:border-[#B45309]/40 min-w-[170px]"
-                :class="sortBy ? 'border-[#B45309]/50 text-[#B45309]' : ''"
-                @change="search"
-              >
-                <option value="" class="bg-[#FFFFFF] text-[#15171A]">
-                  {{ t("catalog.sortDefault") }}
-                </option>
-                <option value="price" class="bg-[#FFFFFF] text-[#15171A]">
-                  {{ t("catalog.sortPriceAsc") }}
-                </option>
-                <option value="-price" class="bg-[#FFFFFF] text-[#15171A]">
-                  {{ t("catalog.sortPriceDesc") }}
-                </option>
-                <option value="name" class="bg-[#FFFFFF] text-[#15171A]">
-                  {{ t("catalog.sortName") }}
-                </option>
-                <option value="-created_at" class="bg-[#FFFFFF] text-[#15171A]">
-                  {{ t("catalog.sortNew") }}
-                </option>
-              </select>
-              <ChevronDown
-                class="absolute right-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none transition-transform duration-200 peer-focus:rotate-180"
-                :class="sortBy ? 'text-[#B45309]' : 'text-[#5B5F66]'"
-              />
-            </div>
-
-            <button
-              v-if="searchQuery || selectedCategory || sortBy"
-              @click="resetFilters"
-              class="flex items-center gap-1.5 pl-3 pr-4 py-2.5 rounded-full border border-[#D9D5CC] text-[#5B5F66] hover:text-[#15171A] hover:border-[#B45309]/40 text-sm font-normal transition-all duration-200 ml-1"
-            >
-              <X class="w-3.5 h-3.5" />
-              {{ t("catalog.resetFilters", "Сбросить фильтры") }}
+        <div v-else-if="isEmpty" class="flex flex-col items-center gap-3 py-14 text-center">
+          <PackageSearch class="w-12 h-12 text-muted" :stroke-width="1.5" aria-hidden="true" />
+          <h2 class="text-2xl font-semibold text-ink">{{ t("catalog.notFound") }}</h2>
+          <p class="max-w-[46ch] text-lg">{{ t("catalog.notFoundHint") }}</p>
+          <div class="mt-3 flex flex-wrap justify-center gap-3">
+            <a :href="askLink" target="_blank" rel="noopener" class="inline-flex h-12 items-center gap-2 rounded-md bg-wa px-6 font-semibold text-white hover:bg-wa-dark">
+              <MessageCircle class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.askWhatsapp") }}
+            </a>
+            <button v-if="hasFilters" type="button" class="inline-flex h-12 cursor-pointer items-center rounded-md border-[1.5px] border-ink px-6 font-semibold text-ink hover:bg-ink hover:text-white" @click="resetFilters">
+              {{ t("catalog.resetFilters") }}
             </button>
           </div>
         </div>
+
+        <ul v-else ref="grid" :class="[gridClass, 'transition-opacity', catalog.isLoading && catalog.items.length && 'opacity-50']">
+          <template v-if="firstLoad">
+            <li v-for="n in PAGE_SIZE" :key="n" aria-hidden="true"><ProductCardSkeleton /></li>
+          </template>
+          <li v-for="(product, index) in catalog.items" :key="product.id">
+            <ProductCard :product="product" :to="`${prefix}/products/${product.id}`" :eager="index < 4" />
+          </li>
+          <li v-for="n in appending" :key="`more-${n}`" aria-hidden="true"><ProductCardSkeleton /></li>
+        </ul>
+      </section>
+
+      <div v-if="catalog.moreError" role="alert" class="mt-8 flex flex-col items-center gap-3 text-center">
+        <p class="text-lg text-ink">{{ t("catalog.moreError") }}</p>
+        <button type="button" class="inline-flex h-12 cursor-pointer items-center gap-2 rounded-md bg-ink px-6 font-semibold text-white hover:bg-body" @click="showMore">
+          <RotateCcw class="w-5 h-5" aria-hidden="true" /> {{ t("catalog.retry") }}
+        </button>
       </div>
-
-      <div
-        v-if="productStore.isLoading"
-        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-      >
-        <div
-          v-for="n in 8"
-          :key="n"
-          class="rounded-2xl border border-[#D9D5CC] bg-[#FFFFFF]/40 overflow-hidden"
-        >
-          <div class="aspect-square bg-[#F4F2ED]/60 animate-pulse" />
-          <div class="p-6 space-y-3">
-            <div class="h-4 bg-[#F4F2ED]/60 rounded animate-pulse w-3/4" />
-            <div class="h-3 bg-[#F4F2ED]/40 rounded animate-pulse w-full" />
-            <div
-              class="h-10 bg-[#F4F2ED]/40 rounded-xl animate-pulse w-2/3 mt-4"
-            />
-          </div>
-        </div>
+      <div v-else-if="catalog.hasNext && !catalog.isLoading" class="mt-8 flex justify-center">
+        <button type="button" :aria-disabled="catalog.isLoadingMore" class="inline-flex h-12 min-w-56 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-ink px-6 font-semibold text-ink hover:bg-ink hover:text-white" @click="showMore">
+          {{ catalog.isLoadingMore ? t("catalog.loading") : t("catalog.showMore") }}
+        </button>
       </div>
-
-      <div
-        v-else-if="displayProducts.length === 0"
-        class="flex items-center justify-center py-24"
-      >
-        <div class="text-center flex flex-col items-center gap-4">
-          <Package class="w-10 h-10 text-[#5B5F66]/40" />
-          <p class="text-[#5B5F66] font-normal">{{ t("catalog.notFound") }}</p>
-        </div>
-      </div>
-
-      <div
-        v-else
-        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-      >
-        <RouterLink
-          v-for="(product, index) in displayProducts"
-          :key="product.id"
-          :to="`${prefix}/products/${product.id}`"
-          v-reveal="index % 4"
-          class="group relative"
-        >
-          <div
-            class="h-full bg-linear-to-br from-[#FFFFFF]/40 to-[#F4F2ED]/20 border border-[#D9D5CC] backdrop-blur-sm overflow-hidden rounded-2xl transition-all duration-500 ease-out hover:-translate-y-2 hover:scale-[1.015] hover:border-[#B45309]/50 "
-          >
-            <div class="aspect-square bg-white p-5 flex items-center justify-center overflow-hidden relative">
-              <img
-                v-if="product.main_image"
-                :src="product.main_image"
-                :alt="product.name"
-                class="max-w-full max-h-full object-contain transition-transform duration-500 ease-out group-hover:scale-105"
-              />
-              <div
-                v-else
-                class="w-full h-full flex items-center justify-center text-[#5B5F66]/50 transition-transform duration-500 group-hover:scale-105"
-              >
-                <ShoppingCart class="w-12 h-12" />
-              </div>
-
-              <div
-                v-if="product.category_name && product.category_name !== 'Без категории'"
-                class="absolute top-4 left-4 px-3 py-1 bg-[#B45309]/20 border border-[#B45309]/50 text-[#B45309] text-xs font-normal tracking-wider rounded-full backdrop-blur-sm"
-              >
-                {{ product.category_name }}
-              </div>
-
-              <!-- Wholesale available badge -->
-              <div
-                v-if="product.wholesale_price_usd"
-                class="absolute top-4 right-4 px-2.5 py-1 bg-[#B45309]/25 border border-[#B45309]/60 text-[#B45309] text-[11px] font-medium tracking-wide rounded-full backdrop-blur-sm flex items-center gap-1 shadow-lg"
-              >
-                <span>Опт от {{ product.min_wholesale_quantity || 1 }} шт.</span>
-              </div>
-            </div>
-
-            <div class="p-6">
-              <div v-if="product.sku" class="text-sm text-[#5B5F66] font-mono mb-1">
-                {{ t("catalog.sku", "Арт:") }} {{ product.sku }}
-              </div>
-
-              <h3
-                class="text-lg font-semibold tracking-tight mb-2 text-[#15171A] line-clamp-2 group-hover:text-[#B45309] transition-colors duration-300"
-              >
-                {{ product.name }}
-              </h3>
-
-              <p v-if="product.description" class="text-base text-[#5B5F66] mb-4 line-clamp-2">
-                {{ product.description }}
-              </p>
-
-              <div
-                class="rounded-2xl border border-stone-200 bg-stone-50 p-4 backdrop-blur-sm transition-colors duration-300 group-hover:border-[#B45309]/20"
-              >
-                <!-- Если есть розничная цена -->
-                <div v-if="product.price_usd && Number(product.price_usd) > 0" class="flex items-baseline justify-between">
-                  <div>
-                    <span class="text-sm text-[#5B5F66] block">
-                      {{ { ru: "Цена", kz: "Баға", en: "Price" }[locale] }}
-                    </span>
-                    <p
-                      class="text-2xl tracking-tight text-[#B45309] transition-transform duration-300 group-hover:scale-105 origin-left"
-                    >
-                      {{ formatTenge(getProductPriceKzt(product)) }}
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Если только оптовая цена -->
-                <div v-else-if="product.wholesale_price_usd" class="flex items-baseline justify-between">
-                  <div>
-                    <span class="text-sm text-[#B45309] block font-medium">
-                      Опт от {{ product.min_wholesale_quantity || 1 }} шт.
-                    </span>
-                    <p
-                      class="text-2xl tracking-tight text-[#B45309] transition-transform duration-300 group-hover:scale-105 origin-left"
-                    >
-                      {{ formatTenge(getProductWholesalePriceKzt(product)) }}
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Блок оптовой цены (если есть и розница, и опт) -->
-                <div
-                  v-if="product.wholesale_price_usd && product.price_usd && Number(product.price_usd) > 0"
-                  class="mt-3 pt-3 border-t border-stone-200 flex items-center justify-between text-xs"
-                >
-                  <span class="text-[#B45309] font-normal flex items-center gap-1.5">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#B45309] animate-pulse"></span>
-                    {{ t("catalog.wholesalePriceFrom", { qty: product.min_wholesale_quantity || 1 }) }}
-                  </span>
-                  <div class="text-right">
-                    <span class="font-medium text-[#15171A]">
-                      {{ formatTenge(getProductWholesalePriceKzt(product)) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                v-if="product.stock_quantity > 0"
-                class="text-sm text-[#0E7A3E] mt-3 flex items-center gap-1.5"
-              >
-                <span
-                  class="w-1.5 h-1.5 rounded-full bg-[#B45309] animate-pulse"
-                />
-                {{ t("catalog.inStock") }} {{ product.stock_quantity }} {{ t("catalog.pieces", "шт.") }}
-              </div>
-              <div
-                v-else
-                class="text-sm text-[#5B5F66] mt-3"
-              >
-                {{ t("catalog.outOfStock") }}
-              </div>
-            </div>
-          </div>
-        </RouterLink>
-      </div>
+      <div ref="sentinel" aria-hidden="true" class="h-px"></div>
     </div>
-  </div>
+  </main>
   <AppFooter />
 </template>

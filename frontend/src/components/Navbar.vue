@@ -5,6 +5,9 @@ import { useRoute } from "vue-router";
 import { MessageCircle, Phone, Menu, X } from "lucide-vue-next";
 import { waLink, PHONE, WHATSAPP_DISPLAY } from "../utils/whatsapp";
 
+// A page with its own bottom bar on phones turns this one off.
+defineProps({ contactBar: { type: Boolean, default: true } });
+
 const route = useRoute();
 const { t, locale } = useI18n();
 const menuOpen = ref(false);
@@ -26,8 +29,8 @@ const menuLabel = computed(() => ({ ru: "Меню", kz: "Мәзір", en: "Menu"
 
 const getLangLink = (lang) => {
   const cleanPath = route.path.replace(/^\/(kz|en)/, "") || "/";
-  if (lang === "ru") return cleanPath;
-  return `/${lang}${cleanPath === "/" ? "" : cleanPath}`;
+  const path = lang === "ru" ? cleanPath : `/${lang}${cleanPath === "/" ? "" : cleanPath}`;
+  return { path, query: route.query }; // keeps catalog filters across languages
 };
 
 const setLocale = (lang) => {
@@ -49,6 +52,10 @@ const onScroll = () => {
   else return;
   lastY = y;
 };
+// Lets sticky toolbars below follow the bar.
+const root = document.documentElement;
+watch(() => hidden.value && !menuOpen.value, (away) => root.toggleAttribute("data-nav-hidden", away));
+onBeforeUnmount(() => root.removeAttribute("data-nav-hidden"));
 // Keyboard users tabbing into the bar should always see it.
 const onFocusIn = () => (hidden.value = false);
 
@@ -167,7 +174,7 @@ const langs = ["ru", "kz", "en"];
   </header>
 
   <!-- Phones: the two ways to reach a manager stay under the thumb on every page. -->
-  <div class="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-line px-3 py-2.5 grid grid-cols-[auto_1fr] gap-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+  <div v-if="contactBar" class="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-line px-3 py-2.5 grid grid-cols-[auto_1fr] gap-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
     <a
       :href="`tel:${PHONE}`"
       class="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl border-2 border-line text-ink font-semibold bg-white"

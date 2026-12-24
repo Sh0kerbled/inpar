@@ -21,3 +21,13 @@ export const formatNiceKztFromUsd = (usdPrice, exchangeRate) => {
 
 // "28 299 ₸" for public pages.
 export const formatTenge = (value) => `${Number(value || 0).toLocaleString("ru-RU")} ₸`;
+
+// Display prices of an API product; price_kzt is already converted by the backend. null = not set.
+export const productPrices = (product) => {
+  const tenge = (kzt) => (Number(kzt) > 0 ? formatTenge(formatNiceKztPrice(kzt)) : null);
+  return {
+    retail: tenge(product.price_kzt),
+    wholesale: tenge(product.wholesale_price_kzt),
+    minQty: product.min_wholesale_quantity || 1,
+  };
+};
