@@ -4,11 +4,16 @@ from .utils import get_usd_to_kzt_rate
 
 class CategorySerializer(serializers.ModelSerializer):
     """Category serializer"""
-    products_count = serializers.IntegerField(source='products.count', read_only=True)
+    products_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Category
         fields = ['id', 'name', 'description', 'image', 'is_active', 'products_count', 'created_at', 'updated_at']
+
+    def get_products_count(self, obj):
+        # CategoryViewSet annotates the count; a freshly created category has no annotation
+        count = getattr(obj, 'products_count', None)
+        return obj.products.count() if count is None else count
 
 
 class ProductCharacteristicSerializer(serializers.ModelSerializer):
@@ -81,6 +86,26 @@ class ProductDetailSerializer(serializers.ModelSerializer):
             return None
         exchange_rate = get_usd_to_kzt_rate()
         return round(obj.wholesale_price_usd * exchange_rate, 2)
+
+
+class ProductFilterSerializer(serializers.Serializer):
+    """Query parameters that filter the product list"""
+    UNCATEGORIZED = ('null', 'none', 'uncategorized', 'without')
+
+    category = serializers.CharField(required=False)
+    # max_digits only rejects absurd values such as 1e1000000, which the database cannot take
+    price_min = serializers.DecimalField(max_digits=30, decimal_places=None, required=False)
+    price_max = serializers.DecimalField(max_digits=30, decimal_places=None, required=False)
+
+    def validate_category(self, value):
+        if value in self.UNCATEGORIZED:
+            return value
+        if value.isascii() and value.isdigit() and len(value) <= 18:
+            if Category.objects.filter(id=value).exists():
+                return int(value)
+        raise serializers.ValidationError(
+            f"Must be an existing category ID or one of: {', '.join(self.UNCATEGORIZED)}."
+        )
 
 
 class ProductCreateUpdateSerializer(serializers.ModelSerializer):

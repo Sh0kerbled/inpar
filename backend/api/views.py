@@ -4,17 +4,18 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
-from django.db.models import Q, Min, Max
+from django.db.models import Q, Min, Max, Count
 from django.views.decorators.csrf import csrf_exempt
 from django_filters.rest_framework import DjangoFilterBackend
 
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.http import HttpResponse
 
 from .models import Category, Product, Order
 from .serializers import (
     CategorySerializer, ProductListSerializer, ProductDetailSerializer,
-    ProductCreateUpdateSerializer, OrderSerializer, OrderAdminSerializer
+    ProductCreateUpdateSerializer, ProductFilterSerializer, OrderSerializer, OrderAdminSerializer
 )
 from .utils import get_usd_to_kzt_rate
 from .excel_service import import_products_from_excel, generate_excel_template
@@ -146,10 +147,60 @@ class CategoryViewSet(viewsets.ModelViewSet):
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
-        """If not admin, only show active categories"""
+        """If not admin, only show active categories and count only active products"""
         if self.request.user and self.request.user.is_staff:
-            return Category.objects.all()
-        return Category.objects.filter(is_active=True)
+            queryset = Category.objects.annotate(products_count=Count('products'))
+        else:
+            queryset = Category.objects.filter(is_active=True).annotate(
+                products_count=Count('products', filter=Q(products__is_active=True))
+            )
+        # Meta.ordering is ignored in GROUP BY queries, so order explicitly
+        return queryset.order_by('name')
+
+
+class OptInPagination(PageNumberPagination):
+    """Paginate only when asked; otherwise the list stays a plain array"""
+    page_size = 12
+    page_size_query_param = 'page_size'
+    max_page_size = 48
+
+    def paginate_queryset(self, queryset, request, view=None):
+        params = request.query_params
+        if self.page_query_param not in params and self.page_size_query_param not in params:
+            return None
+        return super().paginate_queryset(queryset, request, view)
+
+
+class StableOrderingFilter(filters.OrderingFilter):
+    """Break ties by id so that pages never repeat or skip items"""
+
+    def get_ordering(self, request, queryset, view):
+        ordering = super().get_ordering(request, queryset, view) or []
+        return [*ordering, '-id']
+
+
+class ProductQueryFilter(filters.BaseFilterBackend):
+    """Filter by price range and category"""
+
+    def filter_queryset(self, request, queryset, view):
+        serializer = ProductFilterSerializer(
+            data={key: value for key, value in request.query_params.items() if value}
+        )
+        serializer.is_valid(raise_exception=True)
+        params = serializer.validated_data
+
+        category = params.get('category')
+        if category in ProductFilterSerializer.UNCATEGORIZED:
+            queryset = queryset.filter(Q(category__isnull=True) | Q(category__name='Без категории'))
+        elif category is not None:
+            queryset = queryset.filter(category_id=category)
+
+        if 'price_min' in params:
+            queryset = queryset.filter(price_usd__gte=params['price_min'])
+        if 'price_max' in params:
+            queryset = queryset.filter(price_usd__lte=params['price_max'])
+
+        return queryset
 
 
 class ProductViewSet(viewsets.ModelViewSet):
@@ -159,8 +210,9 @@ class ProductViewSet(viewsets.ModelViewSet):
     - Create/Update/Delete: only for admin
     """
     queryset = Product.objects.filter(is_active=True).select_related('category')
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['category', 'is_active']
+    pagination_class = OptInPagination
+    filter_backends = [ProductQueryFilter, DjangoFilterBackend, filters.SearchFilter, StableOrderingFilter]
+    filterset_fields = ['is_active']
     search_fields = ['name', 'sku', 'description']
     ordering_fields = ['price_usd', 'wholesale_price_usd', 'name', 'created_at', 'stock_quantity']
     ordering = ['-created_at']
@@ -174,25 +226,11 @@ class ProductViewSet(viewsets.ModelViewSet):
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
-        """Filter by price range and category"""
+        """If not admin, only show active products"""
         queryset = Product.objects.select_related('category')
 
         if not (self.request.user and self.request.user.is_staff):
             queryset = queryset.filter(is_active=True)
-
-        category_param = self.request.query_params.get('category')
-        if category_param in ['null', 'none', 'uncategorized', 'without']:
-            queryset = queryset.filter(Q(category__isnull=True) | Q(category__name='Без категории'))
-        elif category_param:
-            queryset = queryset.filter(category_id=category_param)
-
-        price_min = self.request.query_params.get('price_min')
-        price_max = self.request.query_params.get('price_max')
-
-        if price_min:
-            queryset = queryset.filter(price_usd__gte=float(price_min))
-        if price_max:
-            queryset = queryset.filter(price_usd__lte=float(price_max))
 
         return queryset
 
